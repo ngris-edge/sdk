@@ -18,6 +18,12 @@ RESERVED_HEADERS = frozenset({"authorization", "x-api-key", "user-agent"})
 # The management API: every service path is relative to it.
 DEFAULT_BASE_URL = "https://api.ngris.com/v1"
 
+# The ngris sign-in (auth.ngris.com) serves the routes that moved there from
+# the management API: sign-in, the MFA code, password reset, email
+# verification and the company sign-in setup (``auth`` and ``sso``). The API
+# answers them with a 308, which httpx doesn't follow.
+DEFAULT_SIGNIN_BASE_URL = "https://auth.ngris.com/v1"
+
 
 @dataclass
 class NgrisConfig:
@@ -69,6 +75,11 @@ class NgrisConfig:
     # Support tickets are served by the ngris support desk, a separate host
     # from the management API. Its routes are under /api/support/.
     support_base_url: str = "https://support.ngris.com"
+    # The ngris sign-in's base for the ``auth`` and ``sso`` calls that moved
+    # there. Left empty, it is DEFAULT_SIGNIN_BASE_URL when ``base_url`` is our
+    # API (DEFAULT_BASE_URL) and ``base_url`` itself for any other address, so
+    # the key never goes to a host you didn't set. An explicit value wins.
+    signin_base_url: str = ""
 
     def __post_init__(self) -> None:
         # Env-var fallbacks. Only apply when the field was left at its
@@ -80,3 +91,6 @@ class NgrisConfig:
             # https://api.ngris.com/v1/endpoints); api-server serves /v1/… as
             # its /api/v1 surface.
             self.base_url = os.environ.get("NGRIS_BASE_URL", DEFAULT_BASE_URL)
+        if not self.signin_base_url:
+            ours = self.base_url.rstrip("/") == DEFAULT_BASE_URL
+            self.signin_base_url = DEFAULT_SIGNIN_BASE_URL if ours else self.base_url
