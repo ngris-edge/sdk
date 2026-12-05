@@ -79,7 +79,13 @@ Existing traffic-log calls are unchanged: `list_logs()` and
   `auth.resend_verification()` and every `sso` call. The API answers those
   routes with a 308 to auth.ngris.com, which the SDK does not follow, so
   older SDKs fail on them once the redirect is live. `auth.generate_token()`
-  (`/auth/token`) stays on the API. Migration: none.
+  (`/auth/token`) stays on the API. Migration: none when `base_url` is the
+  default, `https://api.ngris.com/v1` (a trailing slash is fine), or when
+  `signin_base_url` is set. With any other `base_url` these calls stay on
+  it, so the key never goes to a host you didn't set. That includes another
+  address of our API, such as `https://api.ngris.com/api/v1`: there these
+  calls get the 308 and fail. Use the default `base_url`, or set
+  `signin_base_url="https://auth.ngris.com/v1"`.
 - `users.me()` and `users.update(data)` return a `UserProfile`, the caller's
   own profile as `GET` / `PUT /user` answer it: `uuid`, `username`,
   `full_name`, `email`, `email_verified`, `pending_email` (while an email
