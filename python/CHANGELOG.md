@@ -26,13 +26,11 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 Nothing yet.
 
-## [0.2.0] — not released yet (public ids)
+## [0.2.0] — 2026-12-06
 
 The ngris API now addresses every resource by its `uuid` (public ids; see
-https://ngris.com/docs/public-ids). Integer ids are deprecated: the API
-accepts them until its integer-id sunset (2026-11-13 23:59:59 UTC, or
-earlier if integer use stays at zero for 7 days) and refuses them after that
-with `400 integer_id_unsupported`. Upgrade before the sunset.
+https://ngris.com/docs/public-ids). Integer ids are no longer accepted:
+since 2026-11-05 the API answers them with `400 integer_id_unsupported`.
 
 ### Added
 
@@ -112,17 +110,17 @@ Existing traffic-log calls are unchanged: `list_logs()` and
   the list / create response instead of the integer `id`; callers that pass
   the id positionally only change the value, callers that used the old
   keyword names (`provider_id=`, `rule_id=` …) switch to the `*_uuid` name.
-  An integer still works until the sunset and emits a `DeprecationWarning`.
+  An integer still emits a `DeprecationWarning`, and the API refuses it.
 - `billing.checkout(plan, interval="monthly", payment_method_id=None)` takes
   the plan's **slug** (`"team"`). Migration: `checkout(plan="team")` instead
-  of `checkout(plan_id=2)`; `plan_id=` / a numeric first argument still work
-  until the sunset with a `DeprecationWarning`.
+  of `checkout(plan_id=2)`; `plan_id=` / a numeric first argument still emit a
+  `DeprecationWarning`, and the API refuses them.
 - `endpoints.assign_certificate(uuid, certificate_uuid=None, *, use_default=False)`
   sends `certificate_uuid`. Migration: pass the certificate's uuid;
-  `certificate_id=` still works until the sunset with a `DeprecationWarning`.
+  `certificate_id=` still emits a `DeprecationWarning`, and the API refuses it.
 - `api_keys.create_auth_token(description="", endpoint_uuid=None, *, tunnel_uuid=None)`
   sends `endpoint_uuid` / `tunnel_uuid`. Migration: pass the endpoint's uuid;
-  `endpoint_id=` still works until the sunset with a `DeprecationWarning`.
+  `endpoint_id=` still emits a `DeprecationWarning`, and the API refuses it.
   The response carries the token's `uuid`; revoke with it.
 - `users.update(data)` updates the caller's own profile with `PUT /user` (the
   old `update(user_id, data)` called a route that does not exist). Migration:
@@ -134,8 +132,8 @@ Existing traffic-log calls are unchanged: `list_logs()` and
   `account_uuid`, `endpoint_uuid`, `domain_uuid`, `certificate_uuid`,
   `tunnel_uuid`, `policy_uuid`, `client_uuid`, `role_uuid`, `ca_uuids`,
   `default_domain_uuid` …) and plans their `slug`. Their integer `id` /
-  `*_id` fields are now optional and deprecated: the API stops returning them
-  at the sunset. Migration: read `uuid` / `*_uuid`.
+  `*_id` fields are now optional and deprecated: the API no longer returns
+  them. Migration: read `uuid` / `*_uuid`.
 - Request models: `CreateEndpointRequest.domain_uuid` and
   `UploadCertificateRequest.domain_uuid` replace `domain_id`.
 - `templates.upload(type, content, *, active=False)` sends the
@@ -300,5 +298,6 @@ Plus a webhook signature verifier for inbound notifications from Ngris.
   added to the SDK should be added to that route list too — drift is
   caught only at integration-test time.
 
-[Unreleased]: https://github.com/ngris-edge/sdk/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ngris-edge/sdk/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.1.0
