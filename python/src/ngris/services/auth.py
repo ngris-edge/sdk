@@ -27,6 +27,9 @@ def _mfa_body(
 class AuthService(BaseService):
     """Sync authentication service."""
 
+    def _signin(self) -> str:
+        return self._client._config.signin_base_url
+
     def login(self, username: str, password: str) -> LoginResponse:
         """Log in with username + password.
 
@@ -39,6 +42,7 @@ class AuthService(BaseService):
             "/auth/login",
             {"username": username, "password": password},
             LoginResponse,
+            base_url=self._signin(),
         )
 
     def mfa_verify(
@@ -59,15 +63,17 @@ class AuthService(BaseService):
             "/auth/mfa",
             _mfa_body(username, password, token, mfa_challenge_token),
             LoginResponse,
+            base_url=self._signin(),
         )
 
     def forgot_password(self, email: str) -> None:
-        self._client._post_void("/auth/forgot-password", {"email": email})
+        self._client._post_void("/auth/forgot-password", {"email": email}, base_url=self._signin())
 
     def reset_password(self, token: str, new_password: str) -> None:
         self._client._post_void(
             "/auth/reset-password",
             {"token": token, "new_password": new_password},
+            base_url=self._signin(),
         )
 
     def generate_token(self) -> TokenResponse:
@@ -80,20 +86,24 @@ class AuthService(BaseService):
         return self._client._post_json("/auth/token", {}, TokenResponse)
 
     def verify_email(self, token: str) -> None:
-        self._client._get_void("/auth/verify-email", params={"token": token})
+        self._client._get_void("/auth/verify-email", params={"token": token}, base_url=self._signin())
 
     def resend_verification(self) -> None:
-        self._client._post_void("/auth/resend-verification", {})
+        self._client._post_void("/auth/resend-verification", {}, base_url=self._signin())
 
 
 class AsyncAuthService(AsyncBaseService):
     """Async authentication service."""
+
+    def _signin(self) -> str:
+        return self._client._config.signin_base_url
 
     async def login(self, username: str, password: str) -> LoginResponse:
         return await self._client._post_json(
             "/auth/login",
             {"username": username, "password": password},
             LoginResponse,
+            base_url=self._signin(),
         )
 
     async def mfa_verify(
@@ -108,22 +118,24 @@ class AsyncAuthService(AsyncBaseService):
             "/auth/mfa",
             _mfa_body(username, password, token, mfa_challenge_token),
             LoginResponse,
+            base_url=self._signin(),
         )
 
     async def forgot_password(self, email: str) -> None:
-        await self._client._post_void("/auth/forgot-password", {"email": email})
+        await self._client._post_void("/auth/forgot-password", {"email": email}, base_url=self._signin())
 
     async def reset_password(self, token: str, new_password: str) -> None:
         await self._client._post_void(
             "/auth/reset-password",
             {"token": token, "new_password": new_password},
+            base_url=self._signin(),
         )
 
     async def generate_token(self) -> TokenResponse:
         return await self._client._post_json("/auth/token", {}, TokenResponse)
 
     async def verify_email(self, token: str) -> None:
-        await self._client._get_void("/auth/verify-email", params={"token": token})
+        await self._client._get_void("/auth/verify-email", params={"token": token}, base_url=self._signin())
 
     async def resend_verification(self) -> None:
-        await self._client._post_void("/auth/resend-verification", {})
+        await self._client._post_void("/auth/resend-verification", {}, base_url=self._signin())

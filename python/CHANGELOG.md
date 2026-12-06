@@ -36,6 +36,11 @@ with `400 integer_id_unsupported`. Upgrade before the sunset.
 
 ### Added
 
+- `signin_base_url` (a client setting, like `support_base_url`): where the
+  sign-in calls go. Left empty, it is `https://auth.ngris.com/v1` when
+  `base_url` is ours (`https://api.ngris.com/v1`, the default) and
+  `base_url` itself for any other address, so a key never goes to a host
+  you didn't set. An explicit value wins.
 - `auth.mfa_verify(mfa_challenge_token=..., token=...)`: the second MFA step
   with the challenge token `auth.login()` answers (`mfa_required=True`), the
   form `/auth/mfa` prefers — the password is not sent again. The legacy
@@ -68,6 +73,19 @@ Existing traffic-log calls are unchanged: `list_logs()` and
 
 ### Changed
 
+- The calls whose routes moved to the ngris sign-in go to
+  `signin_base_url`: `auth.login()`, `auth.mfa_verify()`,
+  `auth.forgot_password()`, `auth.reset_password()`, `auth.verify_email()`,
+  `auth.resend_verification()` and every `sso` call. The API answers those
+  routes with a 308 to auth.ngris.com, which the SDK does not follow, so
+  older SDKs fail on them once the redirect is live. `auth.generate_token()`
+  (`/auth/token`) stays on the API. Migration: none when `base_url` is the
+  default, `https://api.ngris.com/v1` (a trailing slash is fine), or when
+  `signin_base_url` is set. With any other `base_url` these calls stay on
+  it, so the key never goes to a host you didn't set. That includes another
+  address of our API, such as `https://api.ngris.com/api/v1`: there these
+  calls get the 308 and fail. Use the default `base_url`, or set
+  `signin_base_url="https://auth.ngris.com/v1"`.
 - `users.me()` and `users.update(data)` return a `UserProfile`, the caller's
   own profile as `GET` / `PUT /user` answer it: `uuid`, `username`,
   `full_name`, `email`, `email_verified`, `pending_email` (while an email

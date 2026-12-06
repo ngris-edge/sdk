@@ -80,18 +80,19 @@ Services return responses through four helper families (`python/src/ngris/_base_
 
 `_delete_void` treats a 404 as success (`python/src/ngris/_base_client.py:364-368`). A pydantic validation failure surfaces as `pydantic.ValidationError`, not as an `NgrisError`.
 
-**API areas.** The table below comes from matching every SDK method and path against the `HandleFunc` registrations in `api-server/routes/*.go`.
+**API areas.** The table below comes from matching every SDK method and path against the `HandleFunc` registrations in `api-server/routes/*.go`, and for the ngris sign-in's routes in `ngris-auth/internal/signin/signin.go`.
 
-| Client attribute | Paths | Against api-server |
+| Client attribute | Paths | Against the server |
 |---|---|---|
-| `auth` | `/auth/login`, `/auth/mfa`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/token`, `/auth/verify-email`, `/auth/resend-verification` | Routes exist (`api-server/routes/auth.go:38-86`) |
+| `auth` | `/auth/token` on `base_url`. `/auth/login`, `/auth/mfa`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`, `/auth/resend-verification` on `signin_base_url` | `/auth/token` is api-server's (`api-server/routes/auth.go:99`). The others are the ngris sign-in's (`ngris-auth/internal/signin/signin.go:465-470`, `ngris-auth/internal/signin/signin.go:478`). api-server answers them with a 308 to `auth.ngris.com`, which httpx doesn't follow (`api-server/api/signin_moved_routes.go`) |
 | `users` | `/user`, `/user/{id}`, `/account/plan`, `/account/entitlements`, `/account/usage` | `PUT /user/{id}` has no route. The others exist (`api-server/routes/user.go:38-39`, `api-server/routes/account.go:69-95`) |
 | `billing` | `/billing/*` (checkout, subscription, cancel, reactivate, pause, resume, portal, payment methods, invoices, balance), `/coupons/validate` | Routes exist (`api-server/routes/billing.go:33-68`, `api-server/routes/user.go:355`) |
 | `endpoints` | `/endpoints` (paged), `/endpoints/{uuid}`, and its `/certificate`, `/settings`, `/health` and `/promote` | Routes exist (`api-server/routes/user.go:119-144`) |
 | `endpoint_oauth`, `endpoint_rbac`, `traffic_policies`, `routing_rules` | `/endpoints/{uuid}/oauth/providers*`, `/oauth/presets`, `.../rbac*`, `.../policies*`, `.../routing-rules*` | Routes exist (`api-server/routes/user.go:237-299`) |
 | `firewall` | `/firewall/policies*`, `/firewall/rate-limits*` | Routes exist (`api-server/routes/user.go:359-377`) |
 | `domains`, `certificates`, `api_keys` | `/domains/available`, `/domains/self*`, `/certificates/self*`, `/keys/api*`, `/keys/auth*` | Routes exist (`api-server/routes/user.go:302-346`) |
-| `client_cas`, `dedicated_ips`, `sso`, `regions` | `/client-cas*`, `/endpoints/{uuid}/mtls`, `/dedicated-ips*`, `/sso/config*`, `/plans`, `/regions`, `/addons` | Routes exist (`api-server/routes/user.go:115-116`, `api-server/routes/user.go:438-471`) |
+| `client_cas`, `dedicated_ips`, `regions` | `/client-cas*`, `/endpoints/{uuid}/mtls`, `/dedicated-ips*`, `/plans`, `/regions`, `/addons` | Routes exist (`api-server/routes/user.go:115-116`, `api-server/routes/user.go:438-471`) |
+| `sso` | `/sso/config*` on `signin_base_url` | The ngris sign-in's (`ngris-auth/internal/signin/signin.go:487-496`). api-server answers them with a 308 to `auth.ngris.com`, which httpx doesn't follow (`api-server/api/signin_moved_routes.go`) |
 | `tunnels`, `traffic` | `/tunnels`, `/tunnels/{id}`, `/traffic/logs*` (paged), `/traffic/metrics`, `/traffic/smart-search` | Routes exist (`api-server/routes/user.go:104-105`, `api-server/routes/user.go:383-410`) |
 | `templates` | `/templates*` | Routes exist. Upload sends the multipart form the handler reads: `type`, file part `template`, `active` (`api-server/routes/user.go:401-409`, `api-server/api/templates_handlers.go:106-119`) |
 | `accounts` | `/user/accounts`, `/account`, `/account/settings`, `/account/members*`, `/account/invites` | Routes exist (`api-server/routes/user.go:90-91`, `api-server/routes/account.go:49-50`, `api-server/routes/account.go:102-112`). An API key acts in its own account only, so no method takes an account id. There is no `delete` (`DELETE /account` refuses API keys, `api-server/api/stepup_reauth.go:38-47`) and no `switch` |
@@ -179,6 +180,7 @@ Pass these as keyword arguments to `Ngris(...)` or `AsyncNgris(...)`. Unknown ke
 | `api_key` / `NGRIS_API_KEY` | none, required | Sent as `X-API-Key`. The constructor raises `ValueError` if it is empty (`python/src/ngris/_config.py:70-71`, `python/src/ngris/_sync_client.py:45-48`) |
 | `base_url` / `NGRIS_BASE_URL` | `https://api.ngris.com/v1` | Prefix for every path, with any trailing `/` removed (`python/src/ngris/_config.py:72-73`, `python/src/ngris/_base_client.py:110`) |
 | `support_base_url` | `https://support.ngris.com` | Host for `support` calls (ngris-support), which are not served by api-server (`python/src/ngris/_config.py`, `python/src/ngris/services/support.py`) |
+| `signin_base_url` | `https://auth.ngris.com/v1` when `base_url` is `https://api.ngris.com/v1`, otherwise `base_url` | Base for the `auth` calls that moved to the ngris sign-in and for every `sso` call. Left empty, it follows `base_url` as shown, so the key never goes to a host you didn't set. An explicit value wins (`python/src/ngris/_config.py:25`, `python/src/ngris/_config.py:94-96`, `python/src/ngris/services/auth.py`, `python/src/ngris/services/sso.py`) |
 | `connect_timeout`, `read_timeout`, `write_timeout`, `pool_timeout` | 5, 30, 30, 5 s | Per-phase httpx timeouts (`python/src/ngris/_config.py:37-40`, `python/src/ngris/_base_client.py:47-56`) |
 | `timeout` | 30 | Stored but never read. The comment says it overrides the per-phase values, but `_httpx_timeout` ignores it (`python/src/ngris/_config.py:33-36`) |
 | `max_retries`, `retry_on_status`, `retry_on_methods`, `backoff_factor`, `backoff_max` | 3, (429, 500, 502, 503, 504), safe verbs, 0.5, 10 | Retry policy (`python/src/ngris/_config.py:41-47`) |
