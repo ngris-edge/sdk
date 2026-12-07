@@ -8,9 +8,9 @@ if TYPE_CHECKING:
 
 
 # Public ids (ngris API, 2026-10): every object is addressed by its ``uuid``.
-# Integer ids are deprecated and stop working at the API's integer-id sunset;
-# until then the SDK still passes an integer through (with a
-# DeprecationWarning) so existing code keeps running while it migrates.
+# Integer ids are no longer accepted: since 2026-11-05 the API answers them
+# with 400 integer_id_unsupported. The SDK still passes an integer through,
+# with a DeprecationWarning.
 PUBLIC_IDS_DOCS = "https://ngris.com/docs/public-ids"
 
 
@@ -27,8 +27,9 @@ def _is_legacy_int(value: object) -> bool:
 # function between the helper and the service method.
 def _warn_legacy(what: str, extra: int = 0) -> None:
     warnings.warn(
-        f"{what}: integer ids are deprecated and stop working at the ngris API's "
-        f"integer-id sunset; pass the resource's uuid instead (see {PUBLIC_IDS_DOCS})",
+        f"{what}: integer ids are no longer accepted; since 2026-11-05 the ngris API "
+        f"answers them with 400 integer_id_unsupported. Pass the resource's uuid instead "
+        f"(see {PUBLIC_IDS_DOCS})",
         DeprecationWarning,
         stacklevel=4 + extra,
     )
@@ -45,8 +46,8 @@ def _warn_renamed(old: str, new: str, extra: int = 0) -> None:
 def path_id(value: str | int, name: str) -> str:
     """Return the path segment for a resource id: the resource's uuid.
 
-    A legacy integer id is passed through unchanged (it keeps working until
-    the API's integer-id sunset) with a DeprecationWarning.
+    A legacy integer id is passed through unchanged, with a DeprecationWarning;
+    the API refuses it since 2026-11-05 (400 integer_id_unsupported).
     """
     if _is_legacy_int(value):
         _warn_legacy(name)
@@ -57,8 +58,8 @@ def put_ref(body: dict[str, Any], base: str, value: str | int | None, *, _extra:
     """Set a reference to another object on a request body.
 
     A uuid is sent as ``<base>_uuid``. A legacy integer id is sent under the
-    deprecated ``<base>_id`` name (accepted until the API's integer-id
-    sunset) with a DeprecationWarning. ``None`` sets nothing.
+    deprecated ``<base>_id`` name, with a DeprecationWarning; the API refuses
+    it since 2026-11-05 (400 integer_id_unsupported). ``None`` sets nothing.
     """
     if value is None:
         return

@@ -3,8 +3,8 @@
 These tests pin, for every service method that takes a resource id:
 
   - the uuid goes into the path / body exactly as given, with no warning;
-  - a legacy integer id still works (the API accepts it until its
-    integer-id sunset) but emits a DeprecationWarning;
+  - a legacy integer id is still passed through (the API refuses it since
+    2026-11-05: 400 integer_id_unsupported) but emits a DeprecationWarning;
   - request bodies send ``<x>_uuid`` for a uuid and the legacy ``<x>_id``
     only for an integer;
   - response models parse both the window shape (uuid + integer) and the
@@ -171,7 +171,7 @@ def test_path_legacy_int_still_works_with_warning(
 ) -> None:
     route = respx.route(method=method, url=BASE + path.format(42))
     _respond(route, name, method)
-    with pytest.warns(DeprecationWarning, match="integer ids are deprecated"):
+    with pytest.warns(DeprecationWarning, match="integer ids are no longer accepted"):
         call(client, 42)
     assert route.called
 

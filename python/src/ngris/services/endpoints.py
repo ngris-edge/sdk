@@ -46,8 +46,8 @@ class EndpointsService(BaseService):
 
         Pass ``use_default=True`` (or no certificate) to remove any custom
         certificate and fall back to the auto-managed cert. ``certificate_id=``
-        (an integer id) is deprecated and accepted until the API's integer-id
-        sunset.
+        (an integer id) is deprecated: since 2026-11-05 the API answers it with
+        400 integer_id_unsupported.
         """
         body = _certificate_body(certificate_uuid, certificate_id, use_default)
         self._client._put_void(f"/endpoints/{uuid}/certificate", body)

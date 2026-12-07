@@ -124,7 +124,7 @@ class TestGetHealth:
     @respx.mock
     def test_cached_latest_probe_and_post_sunset_shape(self, client: Ngris) -> None:
         # The latest probe from the status cache has no row id (0) and, without
-        # a cached timestamp, Go's zero time. After the integer-id sunset the
+        # a cached timestamp, Go's zero time. Since 2026-11-05 (no integer ids) the
         # response has no endpoint_id.
         body = _health(
             last_check={
