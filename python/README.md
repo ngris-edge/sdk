@@ -93,8 +93,8 @@ of every list / get / create response. Methods take uuids
 references are `*_uuid` fields (`endpoint_uuid`, `domain_uuid` …), and plans
 are addressed by their slug (`client.billing.checkout(plan="team")`).
 
-Integer ids are deprecated: the API accepts them until its integer-id sunset
-(2026-11-13 23:59:59 UTC) and the SDK still passes them through with a
+Integer ids are no longer accepted: since 2026-11-05 the API answers them with
+`400 integer_id_unsupported`. The SDK still passes them through, with a
 `DeprecationWarning`. See https://ngris.com/docs/public-ids.
 
 ## Traffic logs

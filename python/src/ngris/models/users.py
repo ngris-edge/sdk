@@ -7,7 +7,7 @@ from ngris.models._common import NgrisModel
 
 class User(NgrisModel):
     uuid: str | None = None
-    id: int | None = None  # deprecated: use uuid (removed at the integer-id sunset)
+    id: int | None = None  # deprecated: use uuid (the API no longer sends it)
     username: str
     email: str
     role: str
@@ -39,7 +39,7 @@ class UserProfile(NgrisModel):
     """
 
     uuid: str | None = None
-    id: int | None = None  # deprecated: use uuid (removed at the integer-id sunset)
+    id: int | None = None  # deprecated: use uuid (the API no longer sends it)
     username: str
     full_name: str  # "" when not set
     email: str

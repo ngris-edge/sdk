@@ -11,8 +11,8 @@ class Certificate(NgrisModel):
     domain_uuid: Optional[str] = None
     owner_user_uuid: Optional[str] = None
     account_uuid: Optional[str] = None
-    # Deprecated: the integer ids below are removed from API responses at the
-    # integer-id sunset (https://ngris.com/docs/public-ids). Use the *uuid fields.
+    # Deprecated: the API no longer sends the integer ids below
+    # (https://ngris.com/docs/public-ids). Use the *uuid fields.
     id: Optional[int] = None
     domain_id: Optional[int] = None
     owner_user_id: Optional[int] = None

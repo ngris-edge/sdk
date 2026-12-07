@@ -10,8 +10,8 @@ class APIKey(NgrisModel):
     uuid: str | None = None
     user_uuid: str | None = None
     account_uuid: str | None = None
-    # Deprecated: the integer ids below are removed from API responses at the
-    # integer-id sunset (https://ngris.com/docs/public-ids). Use the *uuid fields.
+    # Deprecated: the API no longer sends the integer ids below
+    # (https://ngris.com/docs/public-ids). Use the *uuid fields.
     id: int | None = None
     user_id: int | None = None
     account_id: int | None = None
@@ -29,8 +29,8 @@ class AuthToken(NgrisModel):
     account_uuid: str | None = None
     endpoint_uuid: str | None = None
     tunnel_uuid: str | None = None
-    # Deprecated: the integer ids below are removed from API responses at the
-    # integer-id sunset (https://ngris.com/docs/public-ids). Use the *uuid fields.
+    # Deprecated: the API no longer sends the integer ids below
+    # (https://ngris.com/docs/public-ids). Use the *uuid fields.
     id: int | None = None
     user_id: int | None = None
     account_id: int | None = None

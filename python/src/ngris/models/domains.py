@@ -10,8 +10,8 @@ class Domain(NgrisModel):
     uuid: str
     account_uuid: Optional[str] = None
     created_by_uuid: Optional[str] = None
-    # Deprecated: the integer ids below are removed from API responses at the
-    # integer-id sunset (https://ngris.com/docs/public-ids). Use the *uuid fields.
+    # Deprecated: the API no longer sends the integer ids below
+    # (https://ngris.com/docs/public-ids). Use the *uuid fields.
     id: Optional[int] = None
     owner_user_id: Optional[int] = None
     name: str

@@ -12,8 +12,8 @@ class Endpoint(NgrisModel):
     domain_uuid: str | None = None
     application_uuid: str | None = None
     certificate_uuid: str | None = None
-    # Deprecated: the integer ids below are removed from API responses at the
-    # integer-id sunset (https://ngris.com/docs/public-ids). Use the *uuid fields.
+    # Deprecated: the API no longer sends the integer ids below
+    # (https://ngris.com/docs/public-ids). Use the *uuid fields.
     id: int | None = None
     user_id: int | None = None
     domain_id: int | None = None
@@ -87,7 +87,7 @@ class HealthStatus(NgrisModel):
     """
 
     endpoint_uuid: str | None = None
-    # Deprecated: removed from API responses at the integer-id sunset
+    # Deprecated: the API no longer sends this id
     # (https://ngris.com/docs/public-ids). Use ``endpoint_uuid``.
     endpoint_id: int | None = None
     # True while at least one agent serves the endpoint.
