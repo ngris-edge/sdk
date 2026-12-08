@@ -28,7 +28,7 @@ class LoginUser(NgrisModel):
     user: /auth/login when MFA is required, and /auth/mfa."""
 
     uuid: str | None = None
-    id: int | None = None  # deprecated: use uuid (removed at the integer-id sunset)
+    id: int | None = None  # deprecated: use uuid (the API no longer sends it)
     username: str
     email: str
     role: str

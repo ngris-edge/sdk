@@ -47,8 +47,8 @@ class BillingService(BaseService):
     ) -> CheckoutSession:
         """Subscribe to, or change to, a plan identified by its slug (``"team"``).
 
-        ``plan_id=`` (a numeric plan id) is deprecated and accepted until the
-        API's integer-id sunset.
+        ``plan_id=`` (a numeric plan id) is deprecated: since 2026-11-05 the API
+        answers it with 400 integer_id_unsupported.
         """
         body = _checkout_body(plan, interval, payment_method_id, plan_id)
         return self._client._post_json("/billing/checkout", body, CheckoutSession)
