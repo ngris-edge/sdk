@@ -24,7 +24,14 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `domains.delete_dns_record()` (sync and async) raises `NotFoundError` when
+  the record isn't there. Until now it returned as if the record had been
+  deleted, also when it had only changed since you listed it (Route 53,
+  Namecheap, cPanel) and was still in the zone. Migration: where a missing
+  record is fine, catch `NotFoundError`. The other `delete` methods are
+  unchanged.
 
 ## [0.2.0] — 2026-12-06
 

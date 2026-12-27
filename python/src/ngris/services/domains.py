@@ -41,7 +41,14 @@ class DomainsService(BaseService):
         return self._client._put_raw(f"/domains/self/{uuid}/dns-records/{record_id}", data)
 
     def delete_dns_record(self, uuid: str, record_id: str) -> None:
-        self._client._delete_void(f"/domains/self/{uuid}/dns-records/{record_id}")
+        """Delete one DNS record.
+
+        Raises ``NotFoundError`` when the record isn't there. It may be gone
+        already, or, at Route 53, Namecheap and cPanel, it has changed since
+        you listed it and is still in the zone: list the records again to see.
+        The other ``delete`` methods treat a 404 as success.
+        """
+        self._client._delete(f"/domains/self/{uuid}/dns-records/{record_id}")
 
 
 class AsyncDomainsService(AsyncBaseService):
@@ -79,4 +86,11 @@ class AsyncDomainsService(AsyncBaseService):
         return await self._client._put_raw(f"/domains/self/{uuid}/dns-records/{record_id}", data)
 
     async def delete_dns_record(self, uuid: str, record_id: str) -> None:
-        await self._client._delete_void(f"/domains/self/{uuid}/dns-records/{record_id}")
+        """Delete one DNS record.
+
+        Raises ``NotFoundError`` when the record isn't there. It may be gone
+        already, or, at Route 53, Namecheap and cPanel, it has changed since
+        you listed it and is still in the zone: list the records again to see.
+        The other ``delete`` methods treat a 404 as success.
+        """
+        await self._client._delete(f"/domains/self/{uuid}/dns-records/{record_id}")
