@@ -48,6 +48,8 @@ def _httpx_timeout(cfg: NgrisConfig) -> httpx.Timeout:
     """Build an httpx.Timeout with per-phase values. The legacy single
     `timeout` field still wins if the user explicitly set it differently
     from the default 30.0 — keeps back-compat with the previous API."""
+    if cfg.timeout and cfg.timeout != NgrisConfig.timeout:
+        return httpx.Timeout(cfg.timeout)
     return httpx.Timeout(
         connect=cfg.connect_timeout,
         read=cfg.read_timeout,

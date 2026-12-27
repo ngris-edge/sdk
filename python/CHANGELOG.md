@@ -24,7 +24,11 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- `Ngris(timeout=...)` and `AsyncNgris(timeout=...)` have an effect: a value
+  other than the default counts for connecting, reading and writing. Until now
+  it was ignored, and only `read_timeout` and its siblings worked.
 
 ## [0.3.0] — 2026-12-27
 
