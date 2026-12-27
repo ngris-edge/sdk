@@ -26,6 +26,17 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 Nothing yet.
 
+## [0.3.0] — 2026-12-27
+
+### Changed
+
+- `domains.delete_dns_record()` (sync and async) raises `NotFoundError` when
+  the record isn't there. Until now it returned as if the record had been
+  deleted, also when it had only changed since you listed it (Route 53,
+  Namecheap, cPanel) and was still in the zone. Migration: where a missing
+  record is fine, catch `NotFoundError`. The other `delete` methods are
+  unchanged.
+
 ## [0.2.0] — 2026-12-06
 
 The ngris API now addresses every resource by its `uuid` (public ids; see
@@ -298,6 +309,7 @@ Plus a webhook signature verifier for inbound notifications from Ngris.
   added to the SDK should be added to that route list too — drift is
   caught only at integration-test time.
 
-[Unreleased]: https://github.com/ngris-edge/sdk/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ngris-edge/sdk/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.1.0
