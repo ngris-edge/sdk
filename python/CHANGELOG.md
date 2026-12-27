@@ -24,6 +24,13 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 ## [Unreleased]
 
+### Changed
+
+- `domains.create()` and `domains.update()` with a DNS login can take up to 50
+  seconds: the API checks that the domain uses that DNS account. Create the
+  client with `read_timeout=60` for them. After a time-out look at your domains
+  first, then try again.
+
 ### Fixed
 
 - `Ngris(timeout=...)` and `AsyncNgris(timeout=...)` have an effect: a value
