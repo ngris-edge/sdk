@@ -26,6 +26,21 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 Nothing yet.
 
+## [0.3.1] — 2026-12-28
+
+### Changed
+
+- `domains.create()` and `domains.update()` with a DNS login can take up to 50
+  seconds: the API checks that the domain uses that DNS account. Create the
+  client with `read_timeout=60` for them. After a time-out look at your domains
+  first, then try again.
+
+### Fixed
+
+- `Ngris(timeout=...)` and `AsyncNgris(timeout=...)` have an effect: a value
+  other than the default counts for connecting, reading and writing. Until now
+  it was ignored, and only `read_timeout` and its siblings worked.
+
 ## [0.3.0] — 2026-12-27
 
 ### Changed
@@ -309,7 +324,8 @@ Plus a webhook signature verifier for inbound notifications from Ngris.
   added to the SDK should be added to that route list too — drift is
   caught only at integration-test time.
 
-[Unreleased]: https://github.com/ngris-edge/sdk/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ngris-edge/sdk/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/ngris-edge/sdk/releases/tag/v0.3.1
 [0.3.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ngris-edge/sdk/releases/tag/v0.1.0

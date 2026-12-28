@@ -40,8 +40,8 @@ class NgrisConfig:
     # ipython auto-display, and any logger.debug(self) output.
     api_key: str = field(default="", repr=False)
     # Per-phase timeouts. Single-value `timeout` is kept for back-compat
-    # with the previous public API; if it's set non-zero it wins over the
-    # phase-specific values.
+    # with the previous public API; set to anything but its default, it wins
+    # over the phase-specific values.
     timeout: float = 30.0
     connect_timeout: float = 5.0
     read_timeout: float = 30.0

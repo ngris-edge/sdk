@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import httpx
 import pytest
 import respx
 
-from ngris import Ngris, AuthenticationError, NotFoundError
+from ngris import AsyncNgris, Ngris, AuthenticationError, NotFoundError
 
 
 class TestClientAuth:
@@ -78,3 +79,20 @@ class TestDefaultBaseURL:
         with Ngris(api_key="ngris_test", http2=False, max_retries=0) as client:
             client._get("/plans")
         assert str(route.calls.last.request.url) == "https://api.staging.example/v1/plans"
+
+
+class TestTimeouts:
+    """``timeout`` counts for every phase, unless it is left at its default."""
+
+    @pytest.mark.parametrize("client_class", [Ngris, AsyncNgris])
+    @pytest.mark.parametrize(
+        ("given", "expected"),
+        [
+            ({}, httpx.Timeout(connect=5, read=30, write=30, pool=5)),
+            ({"timeout": 60}, httpx.Timeout(60)),
+            ({"timeout": 60, "read_timeout": 20}, httpx.Timeout(60)),
+            ({"read_timeout": 60}, httpx.Timeout(connect=5, read=60, write=30, pool=5)),
+        ],
+    )
+    def test_timeout_reaches_the_http_client(self, client_class, given, expected):
+        assert client_class(api_key="ngris_test", **given)._http.timeout == expected
