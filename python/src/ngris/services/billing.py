@@ -47,6 +47,8 @@ class BillingService(BaseService):
     ) -> CheckoutSession:
         """Subscribe to, or change to, a plan identified by its slug (``"team"``).
 
+        Charges the saved payment method directly (or schedules a downgrade)
+        rather than returning a hosted checkout redirect URL.
         ``plan_id=`` (a numeric plan id) is deprecated: since 2026-11-05 the API
         answers it with 400 integer_id_unsupported.
         """
@@ -79,7 +81,8 @@ class BillingService(BaseService):
     def list_invoices(self) -> list[Invoice]:
         resp = self._client._get("/billing/invoices")
         data = resp.json()
-        return [Invoice.model_validate(item) for item in data]
+        items = data.get("invoices") or [] if isinstance(data, dict) else data
+        return [Invoice.model_validate(item) for item in items]
 
     def get_balance(self) -> Balance:
         return self._client._get_json("/billing/balance", Balance)
@@ -131,7 +134,8 @@ class AsyncBillingService(AsyncBaseService):
     async def list_invoices(self) -> list[Invoice]:
         resp = await self._client._get("/billing/invoices")
         data = resp.json()
-        return [Invoice.model_validate(item) for item in data]
+        items = data.get("invoices") or [] if isinstance(data, dict) else data
+        return [Invoice.model_validate(item) for item in items]
 
     async def get_balance(self) -> Balance:
         return await self._client._get_json("/billing/balance", Balance)

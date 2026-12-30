@@ -45,6 +45,14 @@ class TemplatesService(BaseService):
     def delete(self, template_uuid: str) -> None:
         self._client._delete_void(f"/templates/{path_id(template_uuid, 'template_uuid')}")
 
+    def update(self, template_uuid: str, content: str, *, active: bool | None = None) -> CustomTemplate:
+        """Update a custom error template's HTML content in place (``PUT /templates/{uuid}``)."""
+        body: dict[str, Any] = {"content": content}
+        if active is not None:
+            body["active"] = active
+        template = path_id(template_uuid, "template_uuid")
+        return self._client._put_json(f"/templates/{template}", body, CustomTemplate)
+
     def activate(self, template_uuid: str, type: str) -> None:
         """Make this template the active one for its ``type`` (e.g. ``"firewall"``).
 
@@ -52,6 +60,11 @@ class TemplatesService(BaseService):
         """
         template = path_id(template_uuid, "template_uuid")
         self._client._post_void(f"/templates/{template}/activate", {"type": type})
+
+    def deactivate(self, template_uuid: str) -> None:
+        """Deactivate a custom error template, reverting to the built-in default."""
+        template = path_id(template_uuid, "template_uuid")
+        self._client._post_void(f"/templates/{template}/deactivate", {})
 
 
 class AsyncTemplatesService(AsyncBaseService):
@@ -70,6 +83,19 @@ class AsyncTemplatesService(AsyncBaseService):
     async def delete(self, template_uuid: str) -> None:
         await self._client._delete_void(f"/templates/{path_id(template_uuid, 'template_uuid')}")
 
+    async def update(self, template_uuid: str, content: str, *, active: bool | None = None) -> CustomTemplate:
+        """Update a custom error template's HTML content in place (``PUT /templates/{uuid}``)."""
+        body: dict[str, Any] = {"content": content}
+        if active is not None:
+            body["active"] = active
+        template = path_id(template_uuid, "template_uuid")
+        return await self._client._put_json(f"/templates/{template}", body, CustomTemplate)
+
     async def activate(self, template_uuid: str, type: str) -> None:
         template = path_id(template_uuid, "template_uuid")
         await self._client._post_void(f"/templates/{template}/activate", {"type": type})
+
+    async def deactivate(self, template_uuid: str) -> None:
+        """Deactivate a custom error template, reverting to the built-in default."""
+        template = path_id(template_uuid, "template_uuid")
+        await self._client._post_void(f"/templates/{template}/deactivate", {})

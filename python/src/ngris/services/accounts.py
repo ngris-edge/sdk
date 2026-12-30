@@ -1,9 +1,11 @@
 """Accounts: the caller's accounts, members and invites.
 
-An API key belongs to one account, and every request made with it runs in
-that account. So the methods below that act on "the account" act on the
-key's own account: the API has no route that reads or changes an account by
-id, and an API key cannot switch to another account.
+Personal API keys (``ngk_``) belong to your user and run in your active
+account, which can be changed with :meth:`AccountsService.switch_account`
+(``POST /user/switch-account``); :meth:`AccountsService.list` and
+:meth:`AccountsService.create` require a personal key or session. Account
+keys (``nak_``) are pinned to one account and are refused on ``/user/*``
+routes with ``403 account_key_not_allowed``.
 """
 
 from __future__ import annotations
@@ -23,29 +25,43 @@ class AccountsService(BaseService):
     """Sync accounts service."""
 
     def list(self) -> list[dict[str, Any]]:
-        """The accounts the key's user belongs to (``GET /user/accounts``).
+        """The accounts the user belongs to (``GET /user/accounts``).
 
-        The key's own account has ``is_active: true``.
+        Requires a personal API key (``ngk_``) or session; account keys
+        (``nak_``) are refused. The active account has ``is_active: true``.
         """
         accounts: list[dict[str, Any]] = self._client._get_raw("/user/accounts").get("accounts", [])
         return accounts
 
     def create(self, data: dict[str, Any]) -> dict[str, Any]:
-        """Create an account owned by the key's user (``POST /user/accounts``).
+        """Create an account owned by the user (``POST /user/accounts``).
 
-        ``data`` needs ``name``. Returns the new account. The key keeps
-        acting in its own account.
+        Requires a personal API key (``ngk_``) or session. ``data`` needs
+        ``name`` (and optional ``switch: True``). Returns the new account.
         """
         account: dict[str, Any] = self._client._post_raw("/user/accounts", data).get("account", {})
         return account
 
+    def switch_account(self, account_uuid: str) -> dict[str, Any]:
+        """Switch the active account for a personal API key (``POST /user/switch-account``).
+
+        Subsequent requests made with that personal key act in the switched
+        account. Refused for account keys (``nak_``). If the target account
+        enforces SSO without a verified SSO session, the response returns
+        ``step_up_required`` and ``sso_login_url``.
+        """
+        return self._client._post_raw(
+            "/user/switch-account",
+            {"account_uuid": path_id(account_uuid, "account_uuid")},
+        )
+
     def get(self) -> dict[str, Any]:
-        """The key's own account (``GET /account``)."""
+        """The active account (``GET /account``)."""
         account: dict[str, Any] = self._client._get_raw("/account").get("account", {})
         return account
 
     def update(self, name: str) -> None:
-        """Rename the key's own account (``PUT /account/settings``)."""
+        """Rename the active account (``PUT /account/settings``)."""
         self._client._put_void("/account/settings", {"name": name})
 
     def list_members(self, page: int = 1, page_size: int = 50) -> dict[str, Any]:
@@ -78,6 +94,13 @@ class AsyncAccountsService(AsyncBaseService):
     async def create(self, data: dict[str, Any]) -> dict[str, Any]:
         account: dict[str, Any] = (await self._client._post_raw("/user/accounts", data)).get("account", {})
         return account
+
+    async def switch_account(self, account_uuid: str) -> dict[str, Any]:
+        """Switch the active account for a personal API key (``POST /user/switch-account``)."""
+        return await self._client._post_raw(
+            "/user/switch-account",
+            {"account_uuid": path_id(account_uuid, "account_uuid")},
+        )
 
     async def get(self) -> dict[str, Any]:
         account: dict[str, Any] = (await self._client._get_raw("/account")).get("account", {})

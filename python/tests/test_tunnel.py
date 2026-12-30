@@ -272,16 +272,43 @@ class TestConnect:
         with pytest.raises(ValueError, match="api_key is required"):
             connect(8080, base_url="https://api.example.test")
 
-    def test_udp_rejected_at_sdk(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """UDP isn't an agent subcommand — SDK must reject up-front rather
-        than spawn an agent that falls into its config-driven default
-        path. Regression-guards against re-adding UDP to the protocol
-        validation without first wiring it on the agent side."""
-        with pytest.raises(ValueError, match="UDP isn't an agent subcommand"):
+    @respx.mock
+    def test_udp_accepted_at_sdk(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """UDP is a first-class agent subcommand (`ngris udp`) and must be
+        accepted and parsed across udp:// URLs."""
+        respx.post("https://api.example.test/keys/auth").respond(
+            200, json={"uuid": "tok-udp", "token": "FAKE_UDP_TOKEN"}
+        )
+        respx.delete("https://api.example.test/keys/auth/tok-udp").respond(204)
+
+        fake_udp = tmp_path / "fake-udp-agent"
+        fake_udp.write_text(
+            f"#!{sys.executable}\n"
+            "import sys, time\n"
+            "assert sys.argv[1] == 'udp', sys.argv\n"
+            "print('🔁 localhost:5353 -> udp://edge.ngris.dev:25565 (UDP)', flush=True)\n"
+            "time.sleep(30)\n"
+        )
+        fake_udp.chmod(0o755)
+        monkeypatch.setenv("NGRIS_AGENT_BIN", str(fake_udp))
+
+        with connect(
+            5353,
+            protocol="udp",
+            api_key="ngk_test",
+            base_url="https://api.example.test",
+            timeout=5.0,
+        ) as t:
+            assert t.public_url == "udp://edge.ngris.dev:25565"
+
+    def test_unknown_protocol_rejected(self) -> None:
+        with pytest.raises(ValueError, match="unsupported protocol"):
             connect(
                 8080,
-                protocol="udp",
-                api_key="ngris_test",
+                protocol="quic",
+                api_key="ngk_test",
                 base_url="https://api.example.test",
             )
 

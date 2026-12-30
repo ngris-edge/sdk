@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.models.certificates import Certificate
-from ngris.services._base import AsyncBaseService, BaseService
+from ngris.services._base import AsyncBaseService, BaseService, unwrap_list
 
 
 class CertificatesService(BaseService):
@@ -11,10 +10,14 @@ class CertificatesService(BaseService):
 
     def list(self) -> list[dict[str, Any]]:
         resp = self._client._get("/certificates/self")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
-    def upload(self, data: dict[str, Any]) -> Certificate:
-        return self._client._post_json("/certificates/self", data, Certificate)
+    def upload(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Upload a custom TLS certificate (``POST /certificates/self``).
+
+        The API returns ``{"ok": true, "domain_uuid": ..., "domain_status": ...}``.
+        """
+        return self._client._post_raw("/certificates/self", data)
 
     def delete(self, uuid: str) -> None:
         self._client._delete_void(f"/certificates/self/{uuid}")
@@ -29,10 +32,14 @@ class AsyncCertificatesService(AsyncBaseService):
 
     async def list(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/certificates/self")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
-    async def upload(self, data: dict[str, Any]) -> Certificate:
-        return await self._client._post_json("/certificates/self", data, Certificate)
+    async def upload(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Upload a custom TLS certificate (``POST /certificates/self``).
+
+        The API returns ``{"ok": true, "domain_uuid": ..., "domain_status": ...}``.
+        """
+        return await self._client._post_raw("/certificates/self", data)
 
     async def delete(self, uuid: str) -> None:
         await self._client._delete_void(f"/certificates/self/{uuid}")

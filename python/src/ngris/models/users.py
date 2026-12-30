@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from ngris.models._common import NgrisModel
 
@@ -62,9 +63,22 @@ class UserPlan(NgrisModel):
 
 
 class UsageTotals(NgrisModel):
-    requests_total: int
-    bytes_in_total: int
-    bytes_out_total: int
+    """Account usage snapshot returned by ``GET /account/usage``."""
+
+    account_uuid: str | None = None
+    plan: str | None = None
+    limits: dict[str, Any] | None = None
+    current: dict[str, Any] | None = None
+    totals: dict[str, Any] | None = None
+    period: dict[str, Any] | None = None
+    exceeded: dict[str, Any] | None = None
+    percent_used: dict[str, Any] | None = None
+    last_7_days: dict[str, Any] | None = None
+    counts: dict[str, Any] | None = None
+    # Legacy flat fields kept optional for backwards compatibility.
+    requests_total: int | None = None
+    bytes_in_total: int | None = None
+    bytes_out_total: int | None = None
 
 
 __all__ = ["User", "UserProfile", "UserPlan", "UsageTotals"]

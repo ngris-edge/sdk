@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.models.domains import Domain
-from ngris.services._base import AsyncBaseService, BaseService
+from ngris.services._base import AsyncBaseService, BaseService, unwrap_list
 
 
 class DomainsService(BaseService):
@@ -11,16 +10,20 @@ class DomainsService(BaseService):
 
     def list_available(self) -> list[dict[str, Any]]:
         resp = self._client._get("/domains/available")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
-    def create(self, data: dict[str, Any]) -> Domain:
-        """Add a domain.
+    def create(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Add a domain (``POST /domains/self``).
+
+        The API answers ``202 Accepted`` with ``{"ok": true, "uuid": ...,
+        "status": ..., "provisioning_mode": ..., "message": ...}`` (plus
+        optional ``cert_method``, ``cname_target``, ``required_records``).
 
         With a DNS login the answer can take up to 50 seconds. Create the
         client with ``read_timeout=60`` for it. After a time-out look at your
         domains first, and try again if it isn't there.
         """
-        return self._client._post_json("/domains/self", data, Domain)
+        return self._client._post_raw("/domains/self", data)
 
     def update(self, uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         """Update a domain. The API answers ``{"ok": true}``, not the domain.
@@ -43,7 +46,7 @@ class DomainsService(BaseService):
 
     def list_dns_records(self, uuid: str) -> list[dict[str, Any]]:
         resp = self._client._get(f"/domains/self/{uuid}/dns-records")
-        return resp.json()
+        return unwrap_list(resp.json(), "records")
 
     def create_dns_record(self, uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw(f"/domains/self/{uuid}/dns-records", data)
@@ -68,16 +71,20 @@ class AsyncDomainsService(AsyncBaseService):
 
     async def list_available(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/domains/available")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
-    async def create(self, data: dict[str, Any]) -> Domain:
-        """Add a domain.
+    async def create(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Add a domain (``POST /domains/self``).
+
+        The API answers ``202 Accepted`` with ``{"ok": true, "uuid": ...,
+        "status": ..., "provisioning_mode": ..., "message": ...}`` (plus
+        optional ``cert_method``, ``cname_target``, ``required_records``).
 
         With a DNS login the answer can take up to 50 seconds. Create the
         client with ``read_timeout=60`` for it. After a time-out look at your
         domains first, and try again if it isn't there.
         """
-        return await self._client._post_json("/domains/self", data, Domain)
+        return await self._client._post_raw("/domains/self", data)
 
     async def update(self, uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         """Update a domain. The API answers ``{"ok": true}``, not the domain.
@@ -100,7 +107,7 @@ class AsyncDomainsService(AsyncBaseService):
 
     async def list_dns_records(self, uuid: str) -> list[dict[str, Any]]:
         resp = await self._client._get(f"/domains/self/{uuid}/dns-records")
-        return resp.json()
+        return unwrap_list(resp.json(), "records")
 
     async def create_dns_record(self, uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw(f"/domains/self/{uuid}/dns-records", data)

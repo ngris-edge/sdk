@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService
+from ngris.services._base import AsyncBaseService, BaseService, unwrap_list
 
 
 class RegionsPlansService(BaseService):
@@ -10,15 +10,15 @@ class RegionsPlansService(BaseService):
 
     def list_plans(self) -> list[dict[str, Any]]:
         resp = self._client._get("/plans")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     def list_regions(self) -> list[dict[str, Any]]:
         resp = self._client._get("/regions")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     def list_addons(self) -> list[dict[str, Any]]:
         resp = self._client._get("/addons")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
 
 class AsyncRegionsPlansService(AsyncBaseService):
@@ -26,12 +26,12 @@ class AsyncRegionsPlansService(AsyncBaseService):
 
     async def list_plans(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/plans")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     async def list_regions(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/regions")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     async def list_addons(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/addons")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")

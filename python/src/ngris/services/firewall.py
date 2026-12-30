@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id
+from ngris.services._base import AsyncBaseService, BaseService, path_id, unwrap_list
 
 
 def _conditions(data: Any) -> list[dict[str, Any]]:
     # GET /firewall/policies/{uuid}/conditions answers {"conditions": [...]}.
-    if isinstance(data, dict):
-        return list(data.get("conditions") or [])
-    return list(data)
+    return unwrap_list(data, "conditions")
 
 
 class FirewallService(BaseService):
@@ -19,7 +17,7 @@ class FirewallService(BaseService):
 
     def list_policies(self) -> list[dict[str, Any]]:
         resp = self._client._get("/firewall/policies")
-        return resp.json()
+        return unwrap_list(resp.json(), "policies")
 
     def create_policy(self, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw("/firewall/policies", data)
@@ -32,6 +30,13 @@ class FirewallService(BaseService):
 
     def delete_policy(self, policy_uuid: str) -> None:
         self._client._delete_void(f"/firewall/policies/{policy_uuid}")
+
+    def reorder_policies(self, ordered_uuids: list[str]) -> dict[str, Any]:
+        """Set evaluation priority order for firewall policies (``POST /firewall/policies/reorder``)."""
+        return self._client._post_raw(
+            "/firewall/policies/reorder",
+            {"ordered_uuids": [path_id(u, "policy_uuid") for u in ordered_uuids]},
+        )
 
     # --- Conditions ---
 
@@ -54,7 +59,7 @@ class FirewallService(BaseService):
 
     def list_rate_limits(self) -> list[dict[str, Any]]:
         resp = self._client._get("/firewall/rate-limits")
-        return resp.json()
+        return unwrap_list(resp.json(), "rules")
 
     def create_rate_limit(self, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw("/firewall/rate-limits", data)
@@ -68,6 +73,13 @@ class FirewallService(BaseService):
     def delete_rate_limit(self, rule_uuid: str) -> None:
         self._client._delete_void(f"/firewall/rate-limits/{path_id(rule_uuid, 'rule_uuid')}")
 
+    def toggle_rate_limit(self, rule_uuid: str, status: str) -> dict[str, Any]:
+        """Switch a rate-limit rule's status (``active``, ``inactive``, or ``disabled``)."""
+        return self._client._put_raw(
+            f"/firewall/rate-limits/{path_id(rule_uuid, 'rule_uuid')}/toggle",
+            {"status": status},
+        )
+
 
 class AsyncFirewallService(AsyncBaseService):
     """Async firewall service."""
@@ -76,7 +88,7 @@ class AsyncFirewallService(AsyncBaseService):
 
     async def list_policies(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/firewall/policies")
-        return resp.json()
+        return unwrap_list(resp.json(), "policies")
 
     async def create_policy(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw("/firewall/policies", data)
@@ -89,6 +101,13 @@ class AsyncFirewallService(AsyncBaseService):
 
     async def delete_policy(self, policy_uuid: str) -> None:
         await self._client._delete_void(f"/firewall/policies/{policy_uuid}")
+
+    async def reorder_policies(self, ordered_uuids: list[str]) -> dict[str, Any]:
+        """Set evaluation priority order for firewall policies (``POST /firewall/policies/reorder``)."""
+        return await self._client._post_raw(
+            "/firewall/policies/reorder",
+            {"ordered_uuids": [path_id(u, "policy_uuid") for u in ordered_uuids]},
+        )
 
     # --- Conditions ---
 
@@ -111,7 +130,7 @@ class AsyncFirewallService(AsyncBaseService):
 
     async def list_rate_limits(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/firewall/rate-limits")
-        return resp.json()
+        return unwrap_list(resp.json(), "rules")
 
     async def create_rate_limit(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw("/firewall/rate-limits", data)
@@ -124,3 +143,10 @@ class AsyncFirewallService(AsyncBaseService):
 
     async def delete_rate_limit(self, rule_uuid: str) -> None:
         await self._client._delete_void(f"/firewall/rate-limits/{path_id(rule_uuid, 'rule_uuid')}")
+
+    async def toggle_rate_limit(self, rule_uuid: str, status: str) -> dict[str, Any]:
+        """Switch a rate-limit rule's status (``active``, ``inactive``, or ``disabled``)."""
+        return await self._client._put_raw(
+            f"/firewall/rate-limits/{path_id(rule_uuid, 'rule_uuid')}/toggle",
+            {"status": status},
+        )

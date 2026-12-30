@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id
+from ngris.services._base import AsyncBaseService, BaseService, path_id, unwrap_list
 
 
 class DedicatedIPsService(BaseService):
@@ -10,11 +10,11 @@ class DedicatedIPsService(BaseService):
 
     def list(self) -> list[dict[str, Any]]:
         resp = self._client._get("/dedicated-ips")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     def list_requests(self) -> list[dict[str, Any]]:
         resp = self._client._get("/dedicated-ips/requests")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     def create_request(self, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw("/dedicated-ips/requests", data)
@@ -32,11 +32,11 @@ class AsyncDedicatedIPsService(AsyncBaseService):
 
     async def list(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/dedicated-ips")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     async def list_requests(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/dedicated-ips/requests")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     async def create_request(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw("/dedicated-ips/requests", data)

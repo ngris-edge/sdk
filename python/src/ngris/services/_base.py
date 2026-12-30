@@ -84,6 +84,13 @@ def renamed_kwarg(new_value: Any, old_value: Any, old: str, new: str, *, _extra:
     return old_value
 
 
+def unwrap_list(data: Any, key: str = "items") -> list[dict[str, Any]]:
+    """Return the list inside a paginated/enveloped JSON object, or a bare list."""
+    if isinstance(data, dict):
+        return list(data.get(key) or [])
+    return list(data)
+
+
 class BaseService:
     """Base class for sync service modules."""
 

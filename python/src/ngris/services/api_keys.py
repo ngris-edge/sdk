@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id, put_ref, renamed_kwarg
+from ngris.services._base import AsyncBaseService, BaseService, path_id, put_ref, renamed_kwarg, unwrap_list
 
 
 def _auth_token_body(
@@ -23,7 +23,7 @@ class APIKeysService(BaseService):
 
     def list_api_keys(self) -> list[dict[str, Any]]:
         resp = self._client._get("/keys/api")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     def create_api_key(self, description: str = "") -> dict[str, Any]:
         """Create an API key. The response carries the key's ``uuid``."""
@@ -34,7 +34,7 @@ class APIKeysService(BaseService):
 
     def list_auth_tokens(self) -> list[dict[str, Any]]:
         resp = self._client._get("/keys/auth")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     def create_auth_token(
         self,
@@ -62,7 +62,7 @@ class AsyncAPIKeysService(AsyncBaseService):
 
     async def list_api_keys(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/keys/api")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     async def create_api_key(self, description: str = "") -> dict[str, Any]:
         return await self._client._post_raw("/keys/api", {"description": description})
@@ -72,7 +72,7 @@ class AsyncAPIKeysService(AsyncBaseService):
 
     async def list_auth_tokens(self) -> list[dict[str, Any]]:
         resp = await self._client._get("/keys/auth")
-        return resp.json()
+        return unwrap_list(resp.json(), "items")
 
     async def create_auth_token(
         self,
