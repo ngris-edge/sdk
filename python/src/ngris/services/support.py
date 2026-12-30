@@ -50,11 +50,15 @@ class SupportService(BaseService):
             batch: list[dict[str, Any]] = list(resp.json() or [])
             if not batch:
                 break
-            if _ticket_key(batch[0]) in seen:
-                break
+            fresh: list[dict[str, Any]] = []
             for item in batch:
-                seen.add(_ticket_key(item))
-            out.extend(batch)
+                key = _ticket_key(item)
+                if key not in seen:
+                    seen.add(key)
+                    fresh.append(item)
+            if not fresh:
+                break
+            out.extend(fresh)
             page += 1
         return out
 
@@ -96,11 +100,15 @@ class AsyncSupportService(AsyncBaseService):
             batch: list[dict[str, Any]] = list(resp.json() or [])
             if not batch:
                 break
-            if _ticket_key(batch[0]) in seen:
-                break
+            fresh: list[dict[str, Any]] = []
             for item in batch:
-                seen.add(_ticket_key(item))
-            out.extend(batch)
+                key = _ticket_key(item)
+                if key not in seen:
+                    seen.add(key)
+                    fresh.append(item)
+            if not fresh:
+                break
+            out.extend(fresh)
             page += 1
         return out
 
