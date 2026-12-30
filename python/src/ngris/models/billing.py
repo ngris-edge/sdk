@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Optional
+
+from pydantic import AliasChoices, Field
 
 from ngris.models._common import NgrisModel
 
@@ -49,12 +50,28 @@ class Balance(NgrisModel):
 
 
 class CheckoutSession(NgrisModel):
+    """Result of ``POST /billing/checkout`` (direct saved-card subscribe/plan change)."""
+
+    success: bool | None = None
+    action: str | None = None
+    status: str | None = None
+    subscription_id: str | None = None
+    requires_action: bool | None = None
+    client_secret: str | None = None
+    message: str | None = None
+    # Legacy fields kept optional for backwards compatibility.
     url: str | None = None
     session_id: str | None = None
 
 
 class PortalSession(NgrisModel):
-    url: str | None = None
+    """Result of ``POST /billing/portal`` (returns ``{"portal_url": ...}``)."""
+
+    url: str | None = Field(default=None, validation_alias=AliasChoices("portal_url", "url"))
+
+    @property
+    def portal_url(self) -> str | None:
+        return self.url
 
 
 __all__ = [

@@ -95,7 +95,7 @@ PATH_CASES: list[tuple[str, Callable[[Ngris, Any], Any], str, str]] = [
      f"/endpoints/{EP}/oauth/providers/{{}}"),
     ("endpoint_oauth.delete_provider", lambda c, i: c.endpoint_oauth.delete_provider(EP, i), "DELETE",
      f"/endpoints/{EP}/oauth/providers/{{}}"),
-    ("endpoint_oauth.toggle_provider", lambda c, i: c.endpoint_oauth.toggle_provider(EP, i), "PUT",
+    ("endpoint_oauth.toggle_provider", lambda c, i: c.endpoint_oauth.toggle_provider(EP, i, True), "PUT",
      f"/endpoints/{EP}/oauth/providers/{{}}/toggle"),
     ("endpoint_rbac.update_client", lambda c, i: c.endpoint_rbac.update_client(EP, i, {}), "PUT",
      f"/endpoints/{EP}/rbac/clients/{{}}"),

@@ -26,6 +26,69 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 Nothing yet.
 
+## [0.4.0] — 2026-12-30
+
+### Changed
+
+- `certificates.upload()` (sync and async) now returns `dict[str, Any]` matching
+  the API's `{"ok", "domain_uuid", "domain_status"}` payload instead of raising
+  `ValidationError` on `Certificate`. Migration: read keys from the returned dict.
+- `domains.create()` (sync and async) now returns `dict[str, Any]` matching the
+  API's `202 Accepted` payload instead of raising `ValidationError` on `Domain`.
+  Migration: read `uuid`, `status`, and `required_records` from the returned dict.
+- `endpoint_oauth.toggle_provider(endpoint_uuid, provider_uuid, enabled)` (sync
+  and async) now takes `enabled: bool` and sends `{"enabled": enabled}` instead
+  of `{}`. Migration: pass `True` or `False` as the third argument.
+- `endpoint_oauth.get_presets()` (sync and async) is now typed as returning
+  `dict[str, Any]` (keyed by provider slug) instead of `list[dict[str, Any]]`.
+- Unwrapped paginated/enveloped list responses across 16 sync+async methods so
+  they return the actual list matching their `list[dict[str, Any]]` annotations
+  (`api_keys.list_api_keys`, `api_keys.list_auth_tokens`, `certificates.list`,
+  `client_cas.list`, `dedicated_ips.list`, `dedicated_ips.list_requests`,
+  `domains.list_available`, `domains.list_dns_records`,
+  `endpoint_oauth.list_providers`, `firewall.list_policies`,
+  `firewall.list_rate_limits`, `regions.list_plans`, `regions.list_regions`,
+  `regions.list_addons`, `tunnels.list`), and walked all pages automatically (at
+  the API's `page_size=200` maximum) on paginated endpoints instead of stopping
+  after page 1. Missing envelope keys now raise `KeyError` loudly instead of
+  returning an empty list. Migration: iterate items directly instead of indexing
+  `resp["items"]` / `resp["records"]` / `resp["policies"]`.
+
+### Added
+
+- `accounts.switch_account(account_uuid)` (sync and async) for personal API keys
+  (`ngk_`) via `POST /user/switch-account`.
+- `firewall.toggle_rate_limit(rule_uuid, status)` and
+  `firewall.reorder_policies(ordered_uuids)` (sync and async).
+- `templates.update(template_uuid, content, *, active=None)` and
+  `templates.deactivate(template_uuid)` (sync and async).
+- `sso.verify_domain(config_uuid)` (sync and async) and SAML / DNS-verification
+  fields on `SSOConfig`.
+- `ngris.connect(..., protocol="udp")` support and working `kill_all()` tracking
+  active `Tunnel` handles in a weak set.
+
+### Fixed
+
+- `users.get_usage()` (`UsageTotals`) now validates live nested `/account/usage`
+  responses (`account_uuid`, `plan`, `limits`, `current`, `totals`, `period`,
+  `exceeded`, `percent_used`, `last_7_days`, `counts`).
+- `billing.list_invoices()` unwraps `{"invoices": [...]}` dicts returned for
+  billing accounts instead of iterating dict keys.
+- `billing.portal()` (`PortalSession`) accepts live `{"portal_url": ...}` and
+  exposes both `.url` and `.portal_url`.
+- `billing.checkout()` (`CheckoutSession`) exposes direct saved-card subscription
+  change fields (`success`, `action`, `status`, `subscription_id`,
+  `requires_action`, `client_secret`, `message`).
+- `webhooks.verify_signature()` strips an optional `sha256=` prefix so live
+  `X-Ngris-Signature: sha256=<hex>` headers verify instead of failing length checks.
+- `ngris.connect()` searches for `ngris` on PATH first (matching `install.sh`)
+  and parses the agent's `<local> -> <public>` output across `http`, `https`,
+  `tcp`, and `udp`.
+- `Plan` and `Addon` models accept live v2 plan/addon payloads (`entitlements`,
+  `plan_limits`, optional legacy limits and `enabled`).
+- Updated `README.md`, docstrings, and `pyproject.toml` metadata (`ngris.dev` /
+  `ngris.com`, `ngk_` vs `nak_` key scoping, `client.users.me`, `X-Ngris-Signature`).
+
 ## [0.3.1] — 2026-12-28
 
 ### Changed

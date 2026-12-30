@@ -29,6 +29,7 @@ import sys
 import threading
 import time
 import warnings
+import weakref
 from dataclasses import dataclass
 from typing import Optional
 
@@ -37,25 +38,26 @@ from ngris._errors import NgrisError
 from ngris._sync_client import Ngris
 
 
-# Binary names we search for, in order. `ngris-agent` is the planned future
-# rename; `easytunnel-agent` is the current Go build artifact. Either works.
-_AGENT_BINARY_CANDIDATES = ("ngris-agent", "easytunnel-agent")
+# Binary names we search for, in order. `ngris` is what install.sh installs;
+# `ngris-agent` and `easytunnel-agent` are legacy build names.
+_AGENT_BINARY_CANDIDATES = ("ngris", "ngris-agent", "easytunnel-agent")
 
 # Override path via env var: NGRIS_AGENT_BIN=/full/path/to/agent
 _AGENT_BIN_ENV = "NGRIS_AGENT_BIN"
 
-# Regex matches both the emoji-decorated "🌐 Public URL: https://..." line
-# the agent prints when --no-tui is set (see agent/tunnel/client.go:1183
-# `fmt.Printf("🌐 Public URL: %s (%s)\n", publicEndpoint, httpVersion)`),
-# and a plain "Public URL: https://..." fallback. The first capturing
-# group is the bare URL — we stop at whitespace only because the agent
-# always prints " (HTTP/1.1)" after the URL with a leading space.
-_PUBLIC_URL_PATTERN = re.compile(r"Public URL:\s*(https?://\S+)")
+# Regex matches both the agent's normal "🔁 <local> -> <public> (<proto>)" line
+# and its "🌐 Public URL: <public> (<proto>)" fallback across http(s), tcp, and
+# udp tunnels (see agent/tunnel/client.go).
+_PUBLIC_URL_PATTERN = re.compile(r"(?:Public URL:\s*|->\s*)((?:https?|tcp|udp)://\S+)")
 
 # Default time we'll wait for the agent to print a public URL before giving
 # up. Covers DNS resolution + TLS handshake + endpoint provisioning on a
 # slow link. Override per-call via `connect(timeout=...)`.
 _DEFAULT_CONNECT_TIMEOUT = 30.0
+
+# Weak registry of open Tunnel handles in this process so kill_all() can close
+# every running agent subprocess without preventing garbage collection.
+_ACTIVE_TUNNELS: weakref.WeakSet[Tunnel] = weakref.WeakSet()
 
 
 @dataclass
@@ -81,9 +83,10 @@ def _resolve_agent_binary() -> str:
 
     Order of resolution:
       1. NGRIS_AGENT_BIN env var (explicit path)
-      2. `ngris-agent` on PATH
-      3. `easytunnel-agent` on PATH
-      4. Bundled `<package>/bin/<binary>` (placeholder for future wheels)
+      2. `ngris` on PATH
+      3. `ngris-agent` on PATH
+      4. `easytunnel-agent` on PATH
+      5. Bundled `<package>/bin/<binary>` (placeholder for future wheels)
 
     Raises FileNotFoundError with an install hint if none found.
     """
@@ -135,6 +138,7 @@ class Tunnel:
         # an ad-hoc httpx call).
         self._client = client
         self._closed = False
+        _ACTIVE_TUNNELS.add(self)
         # Register cleanup for the case where the user forgets to call close()
         # AND doesn't use the context manager. Without this the agent keeps
         # running after the Python process exits (leaks).
@@ -152,6 +156,7 @@ class Tunnel:
         if self._closed:
             return
         self._closed = True
+        _ACTIVE_TUNNELS.discard(self)
         try:
             atexit.unregister(self._atexit_cleanup)
         except Exception:
@@ -367,7 +372,7 @@ def connect(
 
     Example:
       with ngris.connect(8080) as t:
-          print(t.public_url)   # https://abc123.ngris.io
+          print(t.public_url)   # https://abc123.ngris.dev
     """
     # Resolve config like the management client does — env-var fallbacks +
     # explicit args. We don't construct a full NgrisConfig because we only
@@ -380,15 +385,9 @@ def connect(
         )
 
     proto = protocol.lower()
-    # Agent's subcommand dispatch (agent/main.go) recognizes "http", "tcp",
-    # "webfm", "auth", "version". UDP is NOT a top-level subcommand even
-    # though the rest of the platform supports UDP tunnels — so the SDK
-    # must reject it here rather than silently spawn an agent that falls
-    # through to its config-driven default path.
-    if proto not in ("http", "tcp"):
+    if proto not in ("http", "tcp", "udp"):
         raise ValueError(
-            f"unsupported protocol: {protocol!r} "
-            f"(expected 'http' or 'tcp'; UDP isn't an agent subcommand)"
+            f"unsupported protocol: {protocol!r} (expected 'http', 'tcp', or 'udp')"
         )
 
     local = _normalize_local_addr(addr)
@@ -498,11 +497,9 @@ def disconnect(tunnel: Tunnel) -> None:
 
 
 def kill_all() -> None:
-    """No-op placeholder. Reserved for future "kill every running agent
-    started by this Python process" functionality (would require tracking
-    active Tunnel instances in a weakref set). Provided so the API surface
-    matches user expectations from ngrok-python.
-    """
-    # Intentional: doc reservation only. See atexit hooks on Tunnel for the
-    # actual auto-cleanup behavior.
-    pass
+    """Close every live :class:`Tunnel` started in this Python process."""
+    for tunnel in list(_ACTIVE_TUNNELS):
+        try:
+            tunnel.close()
+        except Exception:
+            pass

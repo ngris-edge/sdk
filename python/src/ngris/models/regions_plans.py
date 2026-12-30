@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from ngris.models._common import NgrisModel
 
@@ -19,17 +19,19 @@ class Plan(NgrisModel):
     slug: str
     id: Optional[int] = None  # deprecated: use slug
     name: str
-    price_monthly: float
-    price_yearly: float
+    price_monthly: Optional[float] = None
+    price_yearly: Optional[float] = None
     description: Optional[str] = None
-    max_endpoints: int
-    max_tunnels: int
-    max_connections: int
-    max_bandwidth: int
+    max_endpoints: Optional[int] = None
+    max_tunnels: Optional[int] = None
+    max_connections: Optional[int] = None
+    max_bandwidth: Optional[int] = None
     allowed_protocols: Optional[str] = None
     allowed_regions: Optional[str] = None
     billing_model: Optional[str] = None
-    is_purchasable: bool
+    is_purchasable: Optional[bool] = None
+    entitlements: Optional[dict[str, Any]] = None
+    plan_limits: Optional[dict[str, Any]] = None
 
 
 class Addon(NgrisModel):
@@ -37,7 +39,7 @@ class Addon(NgrisModel):
     key: str
     name: str
     description: Optional[str] = None
-    enabled: bool
+    enabled: Optional[bool] = None
     unit_amount_cents: int
     currency: str
     interval: Optional[str] = None

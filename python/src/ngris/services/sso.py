@@ -17,6 +17,18 @@ class SSOService(BaseService):
         return resp.json()
 
     def create(self, data: dict[str, Any]) -> SSOConfig:
+        """Create an account SSO configuration (``POST /sso/config``).
+
+        Supports ``provider_type`` values ``google``, ``github``, ``oidc``, and
+        ``saml`` (optional ``email_attribute``; SAML configs carry no
+        ``client_id``/``client_secret`` and return ngris SP values in
+        ``saml``). Every provider type waits for DNS domain verification
+        (:meth:`verify_domain`) before applying or being enforced. Creating
+        ``google``/``github`` configs, passing SAML IdP metadata
+        (``metadata_url``/``metadata_xml``), changing a verified provider, or
+        deleting a verified config requires an interactive dashboard session
+        (API keys receive ``403 interactive_session_required``).
+        """
         return self._client._post_json("/sso/config", data, SSOConfig, base_url=self._signin())
 
     def get(self, config_uuid: str) -> SSOConfig:
@@ -35,6 +47,12 @@ class SSOService(BaseService):
     def test(self, config_uuid: str) -> dict[str, Any]:
         return self._client._post_raw(
             f"/sso/config/{path_id(config_uuid, 'config_uuid')}/test", {}, base_url=self._signin()
+        )
+
+    def verify_domain(self, config_uuid: str) -> dict[str, Any]:
+        """Verify the email domain's DNS TXT record (``POST /sso/config/{uuid}/verify-domain``)."""
+        return self._client._post_raw(
+            f"/sso/config/{path_id(config_uuid, 'config_uuid')}/verify-domain", {}, base_url=self._signin()
         )
 
 
@@ -67,4 +85,10 @@ class AsyncSSOService(AsyncBaseService):
     async def test(self, config_uuid: str) -> dict[str, Any]:
         return await self._client._post_raw(
             f"/sso/config/{path_id(config_uuid, 'config_uuid')}/test", {}, base_url=self._signin()
+        )
+
+    async def verify_domain(self, config_uuid: str) -> dict[str, Any]:
+        """Verify the email domain's DNS TXT record (``POST /sso/config/{uuid}/verify-domain``)."""
+        return await self._client._post_raw(
+            f"/sso/config/{path_id(config_uuid, 'config_uuid')}/verify-domain", {}, base_url=self._signin()
         )

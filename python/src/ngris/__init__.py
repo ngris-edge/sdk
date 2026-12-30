@@ -14,7 +14,7 @@ from ngris._errors import (
     ValidationError,
 )
 from ngris._sync_client import Ngris
-from ngris._tunnel import Tunnel, TunnelStartupError, connect, disconnect
+from ngris._tunnel import Tunnel, TunnelStartupError, connect, disconnect, kill_all
 from ngris._version import __version__
 from ngris.webhooks import WebhookSignatureError, parse_event, verify_signature
 
@@ -26,6 +26,7 @@ __all__ = [
     # Tunnel control plane (subprocess wrapper around the agent binary)
     "connect",
     "disconnect",
+    "kill_all",
     "Tunnel",
     "TunnelStartupError",
     # Errors

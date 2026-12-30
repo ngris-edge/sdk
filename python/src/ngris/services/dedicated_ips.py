@@ -2,19 +2,27 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id
+from ngris.services._base import AsyncBaseService, BaseService, acollect_pages, collect_pages, path_id
 
 
 class DedicatedIPsService(BaseService):
     """Sync dedicated IPs service."""
 
     def list(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/dedicated-ips")
-        return resp.json()
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/dedicated-ips", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def list_requests(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/dedicated-ips/requests")
-        return resp.json()
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/dedicated-ips/requests", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def create_request(self, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw("/dedicated-ips/requests", data)
@@ -31,12 +39,18 @@ class AsyncDedicatedIPsService(AsyncBaseService):
     """Async dedicated IPs service."""
 
     async def list(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/dedicated-ips")
-        return resp.json()
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/dedicated-ips", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def list_requests(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/dedicated-ips/requests")
-        return resp.json()
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/dedicated-ips/requests", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def create_request(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw("/dedicated-ips/requests", data)

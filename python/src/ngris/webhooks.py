@@ -1,10 +1,11 @@
 """Webhook signature verification.
 
-Ngris signs every outgoing webhook with HMAC-SHA256 over the raw request
-body, hex-encoded, and delivers it in the ``X-Webhook-Signature`` header.
-The event name travels in ``X-Webhook-Event``. The signed payload is a
-JSON object whose top-level fields include ``event``, ``timestamp`` (an
-RFC 3339 UTC string), and an event-specific ``data`` object.
+Ngris signs alert-channel, Service Desk, support-desk, and board webhooks
+with HMAC-SHA256 over the raw request body, hex-encoded, and delivers it in
+the ``X-Ngris-Signature`` header as ``sha256=<64-hex>`` (bare 64-char hex is
+also accepted for backwards compatibility). Endpoint user-event and
+log-destination webhooks use the Standard Webhooks headers (``webhook-id``,
+``webhook-timestamp``, ``webhook-signature``) instead.
 
 Verifying a webhook in your handler::
 
@@ -13,7 +14,7 @@ Verifying a webhook in your handler::
     @app.post("/ngris/webhooks")
     async def ngris_webhook(request):
         body = await request.body()           # raw bytes — DO NOT re-encode
-        sig = request.headers["X-Webhook-Signature"]
+        sig = request.headers["X-Ngris-Signature"]
         try:
             verify_signature(body, sig, secret=os.environ["NGRIS_WH_SECRET"])
         except WebhookSignatureError:
@@ -84,6 +85,8 @@ def verify_signature(
 ) -> None:
     """Verify ``signature`` matches HMAC-SHA256(secret, payload).
 
+    Accepts both the live ``X-Ngris-Signature`` header format
+    (``sha256=<64-hex>``) and a bare 64-character lowercase hex digest.
     Raises :class:`WebhookSignatureError` on any mismatch — empty
     signature, wrong length, bad hex, or simply incorrect MAC. The
     comparison is constant-time.
@@ -100,14 +103,18 @@ def verify_signature(
         # than silently accept any signature against b"".
         raise WebhookSignatureError("webhook secret is empty")
 
+    sig = signature.strip()
+    if sig.startswith("sha256="):
+        sig = sig[7:]
+
     expected = _compute_signature(_to_bytes(payload), secret)
 
-    # ``compare_digest`` requires equal-length inputs to do its
+    # ``compare_digest`` requires equal-length ASCII inputs to do its
     # constant-time work — a length mismatch can short-circuit. Guard
     # explicitly so a 4-byte signature doesn't leak that timing info.
-    if len(signature) != len(expected):
+    if not sig.isascii() or len(sig) != len(expected):
         raise WebhookSignatureError("signature mismatch")
-    if not hmac.compare_digest(signature, expected):
+    if not hmac.compare_digest(sig, expected):
         raise WebhookSignatureError("signature mismatch")
 
 

@@ -24,7 +24,9 @@ class TrafficLogFilters(TypedDict, total=False):
     """Filters of ``traffic.list_logs``: the API's own query parameters.
 
     See https://ngris.com/docs/api/logs/list. Every filter is optional and
-    they combine (AND), always within the API key's account.
+    they combine (AND), always within the caller's active account (for a
+    personal ``ngk_`` key, switchable via ``accounts.switch_account``; for
+    an account ``nak_`` key, pinned to that account).
     """
 
     # The X-Request-Id response header the edge returned for one request:
