@@ -198,42 +198,62 @@ async def test_1a_4_billing_list_invoices_async() -> None:
 
 
 @respx.mock
-def test_support_list_tickets_walks_all_pages() -> None:
-    page1 = [{"uuid": f"t-{i}"} for i in range(200)]
-    page2 = [{"uuid": "t-200"}, {"uuid": "t-201"}]
+def test_support_list_tickets_walks_all_pages_when_server_caps_at_50() -> None:
+    pages = {
+        "1": [{"uuid": f"t-{i}"} for i in range(50)],
+        "2": [{"uuid": f"t-{i}"} for i in range(50, 100)],
+        "3": [{"uuid": f"t-{i}"} for i in range(100, 120)],
+        "4": [],
+    }
     seen_params: list[tuple[str | None, str | None]] = []
 
     def _reply(req: httpx.Request) -> httpx.Response:
         p = req.url.params.get("page")
         ps = req.url.params.get("page_size")
         seen_params.append((p, ps))
-        return httpx.Response(200, json=page1 if p == "1" else page2)
+        return httpx.Response(200, json=pages.get(p or "1", []))
 
     respx.get("https://support.ngris.com/api/support/tickets").mock(side_effect=_reply)
     with _sync() as c:
         tickets = c.support.list_tickets()
-    assert len(tickets) == 202
-    assert tickets[0]["uuid"] == "t-0" and tickets[-1]["uuid"] == "t-201"
-    assert seen_params == [("1", "200"), ("2", "200")]
+    assert len(tickets) == 120
+    assert tickets[0]["uuid"] == "t-0" and tickets[-1]["uuid"] == "t-119"
+    assert seen_params == [("1", "200"), ("2", "200"), ("3", "200"), ("4", "200")]
 
 
 @respx.mock
-async def test_support_list_tickets_walks_all_pages_async() -> None:
-    page1 = [{"uuid": f"t-{i}"} for i in range(200)]
-    page2 = [{"uuid": "t-200"}]
+async def test_support_list_tickets_walks_all_pages_when_server_caps_at_50_async() -> None:
+    pages = {
+        "1": [{"uuid": f"t-{i}"} for i in range(50)],
+        "2": [{"uuid": f"t-{i}"} for i in range(50, 100)],
+        "3": [{"uuid": f"t-{i}"} for i in range(100, 115)],
+        "4": [],
+    }
     seen_params: list[tuple[str | None, str | None]] = []
 
     def _reply(req: httpx.Request) -> httpx.Response:
         p = req.url.params.get("page")
         ps = req.url.params.get("page_size")
         seen_params.append((p, ps))
-        return httpx.Response(200, json=page1 if p == "1" else page2)
+        return httpx.Response(200, json=pages.get(p or "1", []))
 
     respx.get("https://support.ngris.com/api/support/tickets").mock(side_effect=_reply)
     async with _async() as c:
         tickets = await c.support.list_tickets()
-    assert len(tickets) == 201
-    assert seen_params == [("1", "200"), ("2", "200")]
+    assert len(tickets) == 115
+    assert tickets[0]["uuid"] == "t-0" and tickets[-1]["uuid"] == "t-114"
+    assert seen_params == [("1", "200"), ("2", "200"), ("3", "200"), ("4", "200")]
+
+
+@respx.mock
+def test_support_list_tickets_stops_on_repeated_page() -> None:
+    route = respx.get("https://support.ngris.com/api/support/tickets").respond(
+        200, json=[{"uuid": "t-1"}, {"uuid": "t-2"}]
+    )
+    with _sync() as c:
+        tickets = c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-1", "t-2"]
+    assert len(route.calls) == 2
 
 
 @respx.mock

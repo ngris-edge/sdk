@@ -20,8 +20,8 @@ from ngris.services._base import (
     renamed_kwarg,
 )
 
-# ListInvoices clamps page_size to min(maxPageSize, 100) because Stripe's own
-# invoice list caps at 100 per call.
+# ListInvoices clamps page_size to at most 100 because the API gives at most
+# 100 invoices a page.
 _INVOICE_PAGE_SIZE = 100
 
 
