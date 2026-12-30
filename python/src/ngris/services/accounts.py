@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id, put_ref
+from ngris.services._base import AsyncBaseService, BaseService, path_id, put_ref, unwrap_list
 
 
 def _invite_body(email: str, role_uuid: str) -> dict[str, Any]:
@@ -30,8 +30,7 @@ class AccountsService(BaseService):
         Requires a personal API key (``ngk_``) or session; account keys
         (``nak_``) are refused. The active account has ``is_active: true``.
         """
-        accounts: list[dict[str, Any]] = self._client._get_raw("/user/accounts").get("accounts", [])
-        return accounts
+        return unwrap_list(self._client._get_raw("/user/accounts"), "accounts")
 
     def create(self, data: dict[str, Any]) -> dict[str, Any]:
         """Create an account owned by the user (``POST /user/accounts``).
@@ -88,8 +87,7 @@ class AsyncAccountsService(AsyncBaseService):
     """Async accounts service."""
 
     async def list(self) -> list[dict[str, Any]]:
-        accounts: list[dict[str, Any]] = (await self._client._get_raw("/user/accounts")).get("accounts", [])
-        return accounts
+        return unwrap_list(await self._client._get_raw("/user/accounts"), "accounts")
 
     async def create(self, data: dict[str, Any]) -> dict[str, Any]:
         account: dict[str, Any] = (await self._client._post_raw("/user/accounts", data)).get("account", {})

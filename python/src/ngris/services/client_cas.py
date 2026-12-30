@@ -3,15 +3,19 @@ from __future__ import annotations
 from typing import Any
 
 from ngris.models.client_cas import ClientCA, MTLSConfig
-from ngris.services._base import AsyncBaseService, BaseService, path_id, unwrap_list
+from ngris.services._base import AsyncBaseService, BaseService, acollect_pages, collect_pages, path_id
 
 
 class ClientCAsService(BaseService):
     """Sync client CAs service."""
 
     def list(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/client-cas")
-        return unwrap_list(resp.json(), "items")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/client-cas", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def create(self, data: dict[str, Any]) -> ClientCA:
         return self._client._post_json("/client-cas", data, ClientCA)
@@ -33,8 +37,11 @@ class AsyncClientCAsService(AsyncBaseService):
     """Async client CAs service."""
 
     async def list(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/client-cas")
-        return unwrap_list(resp.json(), "items")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/client-cas", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def create(self, data: dict[str, Any]) -> ClientCA:
         return await self._client._post_json("/client-cas", data, ClientCA)

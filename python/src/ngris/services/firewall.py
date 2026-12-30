@@ -2,12 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id, unwrap_list
-
-
-def _conditions(data: Any) -> list[dict[str, Any]]:
-    # GET /firewall/policies/{uuid}/conditions answers {"conditions": [...]}.
-    return unwrap_list(data, "conditions")
+from ngris.services._base import AsyncBaseService, BaseService, acollect_pages, collect_pages, path_id
 
 
 class FirewallService(BaseService):
@@ -16,8 +11,12 @@ class FirewallService(BaseService):
     # --- Policies ---
 
     def list_policies(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/firewall/policies")
-        return unwrap_list(resp.json(), "policies")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/firewall/policies", params={"page": page, "page_size": page_size}
+            ).json(),
+            "policies",
+        )
 
     def create_policy(self, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw("/firewall/policies", data)
@@ -41,8 +40,13 @@ class FirewallService(BaseService):
     # --- Conditions ---
 
     def list_conditions(self, policy_uuid: str) -> list[dict[str, Any]]:
-        resp = self._client._get(f"/firewall/policies/{policy_uuid}/conditions")
-        return _conditions(resp.json())
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                f"/firewall/policies/{policy_uuid}/conditions",
+                params={"page": page, "page_size": page_size},
+            ).json(),
+            "conditions",
+        )
 
     def create_condition(self, policy_uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw(f"/firewall/policies/{policy_uuid}/conditions", data)
@@ -58,8 +62,12 @@ class FirewallService(BaseService):
     # --- Rate limits ---
 
     def list_rate_limits(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/firewall/rate-limits")
-        return unwrap_list(resp.json(), "rules")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/firewall/rate-limits", params={"page": page, "page_size": page_size}
+            ).json(),
+            "rules",
+        )
 
     def create_rate_limit(self, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw("/firewall/rate-limits", data)
@@ -87,8 +95,11 @@ class AsyncFirewallService(AsyncBaseService):
     # --- Policies ---
 
     async def list_policies(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/firewall/policies")
-        return unwrap_list(resp.json(), "policies")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/firewall/policies", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "policies")
 
     async def create_policy(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw("/firewall/policies", data)
@@ -112,8 +123,14 @@ class AsyncFirewallService(AsyncBaseService):
     # --- Conditions ---
 
     async def list_conditions(self, policy_uuid: str) -> list[dict[str, Any]]:
-        resp = await self._client._get(f"/firewall/policies/{policy_uuid}/conditions")
-        return _conditions(resp.json())
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get(
+                f"/firewall/policies/{policy_uuid}/conditions",
+                params={"page": page, "page_size": page_size},
+            )
+            return resp.json()
+
+        return await acollect_pages(_fetch, "conditions")
 
     async def create_condition(self, policy_uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw(f"/firewall/policies/{policy_uuid}/conditions", data)
@@ -129,8 +146,11 @@ class AsyncFirewallService(AsyncBaseService):
     # --- Rate limits ---
 
     async def list_rate_limits(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/firewall/rate-limits")
-        return unwrap_list(resp.json(), "rules")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/firewall/rate-limits", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "rules")
 
     async def create_rate_limit(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw("/firewall/rate-limits", data)

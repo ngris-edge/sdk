@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import warnings
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -84,11 +85,87 @@ def renamed_kwarg(new_value: Any, old_value: Any, old: str, new: str, *, _extra:
     return old_value
 
 
+# Largest page size the ngris API accepts (api-server maxPageSize()).
+DEFAULT_COLLECT_PAGE_SIZE = 200
+
+
 def unwrap_list(data: Any, key: str = "items") -> list[dict[str, Any]]:
-    """Return the list inside a paginated/enveloped JSON object, or a bare list."""
+    """Return the list inside a paginated/enveloped JSON object, or a bare list.
+
+    Raises ``KeyError`` if ``data`` is a dict without ``key`` so schema drift
+    never silently looks like an empty list.
+    """
     if isinstance(data, dict):
-        return list(data.get(key) or [])
+        return list(data[key] or [])
     return list(data)
+
+
+def _page_bounds(data: dict[str, Any], default_page_size: int) -> tuple[int | None, int]:
+    """Read ``(total, effective_page_size)`` from top-level or nested ``pagination``."""
+    pagination = data.get("pagination")
+    meta = pagination if isinstance(pagination, dict) else None
+    raw_total = data.get("total")
+    if raw_total is None and meta is not None:
+        raw_total = meta.get("total")
+    total = raw_total if isinstance(raw_total, int) and not isinstance(raw_total, bool) else None
+
+    raw_size = data.get("page_size")
+    if raw_size is None and meta is not None:
+        raw_size = meta.get("page_size") or meta.get("limit")
+    eff_size = raw_size if isinstance(raw_size, int) and raw_size > 0 else default_page_size
+    return total, eff_size
+
+
+def collect_pages(
+    fetch_page: Callable[[int, int], Any],
+    key: str = "items",
+    page_size: int = DEFAULT_COLLECT_PAGE_SIZE,
+) -> list[dict[str, Any]]:
+    """Walk every page of a paginated list endpoint until ``total`` is reached."""
+    out: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        data = fetch_page(page, page_size)
+        if not isinstance(data, dict):
+            return list(data)
+        batch = list(data[key] or [])
+        out.extend(batch)
+        total, eff_size = _page_bounds(data, page_size)
+        if not batch:
+            break
+        if total is not None:
+            if len(out) >= total:
+                break
+        elif len(batch) < eff_size:
+            break
+        page += 1
+    return out
+
+
+async def acollect_pages(
+    fetch_page: Callable[[int, int], Awaitable[Any]],
+    key: str = "items",
+    page_size: int = DEFAULT_COLLECT_PAGE_SIZE,
+) -> list[dict[str, Any]]:
+    """Async counterpart to :func:`collect_pages`."""
+    out: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        data = await fetch_page(page, page_size)
+        if not isinstance(data, dict):
+            return list(data)
+        batch = list(data[key] or [])
+        out.extend(batch)
+        total, eff_size = _page_bounds(data, page_size)
+        if not batch:
+            break
+        if total is not None:
+            if len(out) >= total:
+                break
+        elif len(batch) < eff_size:
+            break
+        page += 1
+    return out
 
 
 class BaseService:

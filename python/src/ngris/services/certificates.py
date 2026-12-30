@@ -2,15 +2,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, unwrap_list
+from ngris.services._base import AsyncBaseService, BaseService, acollect_pages, collect_pages
 
 
 class CertificatesService(BaseService):
     """Sync certificates service."""
 
     def list(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/certificates/self")
-        return unwrap_list(resp.json(), "items")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/certificates/self", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def upload(self, data: dict[str, Any]) -> dict[str, Any]:
         """Upload a custom TLS certificate (``POST /certificates/self``).
@@ -31,8 +35,11 @@ class AsyncCertificatesService(AsyncBaseService):
     """Async certificates service."""
 
     async def list(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/certificates/self")
-        return unwrap_list(resp.json(), "items")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/certificates/self", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def upload(self, data: dict[str, Any]) -> dict[str, Any]:
         """Upload a custom TLS certificate (``POST /certificates/self``).

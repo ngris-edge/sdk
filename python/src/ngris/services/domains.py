@@ -2,15 +2,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, unwrap_list
+from ngris.services._base import AsyncBaseService, BaseService, acollect_pages, collect_pages
 
 
 class DomainsService(BaseService):
     """Sync domains service."""
 
     def list_available(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/domains/available")
-        return unwrap_list(resp.json(), "items")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/domains/available", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def create(self, data: dict[str, Any]) -> dict[str, Any]:
         """Add a domain (``POST /domains/self``).
@@ -45,8 +49,12 @@ class DomainsService(BaseService):
         return self._client._post_raw(f"/domains/self/{uuid}/reissue-ssl", {})
 
     def list_dns_records(self, uuid: str) -> list[dict[str, Any]]:
-        resp = self._client._get(f"/domains/self/{uuid}/dns-records")
-        return unwrap_list(resp.json(), "records")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                f"/domains/self/{uuid}/dns-records", params={"page": page, "page_size": page_size}
+            ).json(),
+            "records",
+        )
 
     def create_dns_record(self, uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         return self._client._post_raw(f"/domains/self/{uuid}/dns-records", data)
@@ -70,8 +78,11 @@ class AsyncDomainsService(AsyncBaseService):
     """Async domains service."""
 
     async def list_available(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/domains/available")
-        return unwrap_list(resp.json(), "items")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/domains/available", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def create(self, data: dict[str, Any]) -> dict[str, Any]:
         """Add a domain (``POST /domains/self``).
@@ -106,8 +117,13 @@ class AsyncDomainsService(AsyncBaseService):
         return await self._client._post_raw(f"/domains/self/{uuid}/reissue-ssl", {})
 
     async def list_dns_records(self, uuid: str) -> list[dict[str, Any]]:
-        resp = await self._client._get(f"/domains/self/{uuid}/dns-records")
-        return unwrap_list(resp.json(), "records")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get(
+                f"/domains/self/{uuid}/dns-records", params={"page": page, "page_size": page_size}
+            )
+            return resp.json()
+
+        return await acollect_pages(_fetch, "records")
 
     async def create_dns_record(self, uuid: str, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw(f"/domains/self/{uuid}/dns-records", data)

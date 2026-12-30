@@ -48,8 +48,11 @@ Nothing yet.
   `domains.list_available`, `domains.list_dns_records`,
   `endpoint_oauth.list_providers`, `firewall.list_policies`,
   `firewall.list_rate_limits`, `regions.list_plans`, `regions.list_regions`,
-  `regions.list_addons`, `tunnels.list`). Migration: iterate items directly
-  instead of indexing `resp["items"]` / `resp["records"]` / `resp["policies"]`.
+  `regions.list_addons`, `tunnels.list`), and walked all pages automatically (at
+  the API's `page_size=200` maximum) on paginated endpoints instead of stopping
+  after page 1. Missing envelope keys now raise `KeyError` loudly instead of
+  returning an empty list. Migration: iterate items directly instead of indexing
+  `resp["items"]` / `resp["records"]` / `resp["policies"]`.
 
 ### Added
 

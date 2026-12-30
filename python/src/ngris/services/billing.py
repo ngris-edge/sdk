@@ -10,7 +10,14 @@ from ngris.models.billing import (
     PortalSession,
     SubscriptionStatus,
 )
-from ngris.services._base import AsyncBaseService, BaseService, _is_legacy_int, _warn_legacy, renamed_kwarg
+from ngris.services._base import (
+    AsyncBaseService,
+    BaseService,
+    _is_legacy_int,
+    _warn_legacy,
+    renamed_kwarg,
+    unwrap_list,
+)
 
 
 def _checkout_body(
@@ -80,9 +87,7 @@ class BillingService(BaseService):
 
     def list_invoices(self) -> list[Invoice]:
         resp = self._client._get("/billing/invoices")
-        data = resp.json()
-        items = data.get("invoices") or [] if isinstance(data, dict) else data
-        return [Invoice.model_validate(item) for item in items]
+        return [Invoice.model_validate(item) for item in unwrap_list(resp.json(), "invoices")]
 
     def get_balance(self) -> Balance:
         return self._client._get_json("/billing/balance", Balance)
@@ -133,9 +138,7 @@ class AsyncBillingService(AsyncBaseService):
 
     async def list_invoices(self) -> list[Invoice]:
         resp = await self._client._get("/billing/invoices")
-        data = resp.json()
-        items = data.get("invoices") or [] if isinstance(data, dict) else data
-        return [Invoice.model_validate(item) for item in items]
+        return [Invoice.model_validate(item) for item in unwrap_list(resp.json(), "invoices")]
 
     async def get_balance(self) -> Balance:
         return await self._client._get_json("/billing/balance", Balance)

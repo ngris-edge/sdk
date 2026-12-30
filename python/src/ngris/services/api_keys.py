@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService, path_id, put_ref, renamed_kwarg, unwrap_list
+from ngris.services._base import (
+    AsyncBaseService,
+    BaseService,
+    acollect_pages,
+    collect_pages,
+    path_id,
+    put_ref,
+    renamed_kwarg,
+)
 
 
 def _auth_token_body(
@@ -22,8 +30,12 @@ class APIKeysService(BaseService):
     """Sync API keys service."""
 
     def list_api_keys(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/keys/api")
-        return unwrap_list(resp.json(), "items")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/keys/api", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def create_api_key(self, description: str = "") -> dict[str, Any]:
         """Create an API key. The response carries the key's ``uuid``."""
@@ -33,8 +45,12 @@ class APIKeysService(BaseService):
         self._client._delete_void(f"/keys/api/{path_id(key_uuid, 'key_uuid')}")
 
     def list_auth_tokens(self) -> list[dict[str, Any]]:
-        resp = self._client._get("/keys/auth")
-        return unwrap_list(resp.json(), "items")
+        return collect_pages(
+            lambda page, page_size: self._client._get(
+                "/keys/auth", params={"page": page, "page_size": page_size}
+            ).json(),
+            "items",
+        )
 
     def create_auth_token(
         self,
@@ -61,8 +77,11 @@ class AsyncAPIKeysService(AsyncBaseService):
     """Async API keys service."""
 
     async def list_api_keys(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/keys/api")
-        return unwrap_list(resp.json(), "items")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/keys/api", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def create_api_key(self, description: str = "") -> dict[str, Any]:
         return await self._client._post_raw("/keys/api", {"description": description})
@@ -71,8 +90,11 @@ class AsyncAPIKeysService(AsyncBaseService):
         await self._client._delete_void(f"/keys/api/{path_id(key_uuid, 'key_uuid')}")
 
     async def list_auth_tokens(self) -> list[dict[str, Any]]:
-        resp = await self._client._get("/keys/auth")
-        return unwrap_list(resp.json(), "items")
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get("/keys/auth", params={"page": page, "page_size": page_size})
+            return resp.json()
+
+        return await acollect_pages(_fetch, "items")
 
     async def create_auth_token(
         self,

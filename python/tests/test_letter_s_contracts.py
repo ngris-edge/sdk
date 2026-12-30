@@ -369,11 +369,115 @@ def test_1b_12_plan_and_addon_models_validate_live_v2_payloads() -> None:
     assert plan.slug == "team"
     assert plan.entitlements == {"sso": True}
     assert plan.max_endpoints is None
+    assert plan.is_purchasable is None
+
+    minimal_plan = Plan.model_validate({"slug": "custom", "name": "Custom"})
+    assert minimal_plan.price_monthly is None
+    assert minimal_plan.price_yearly is None
+    assert minimal_plan.is_purchasable is None
 
     addon = Addon.model_validate(
         {"key": "dedicated_ip", "name": "Dedicated IP", "unit_amount_cents": 1500, "currency": "usd"}
     )
-    assert addon.enabled is True
+    assert addon.enabled is None
+
+
+def test_unwrap_list_raises_on_missing_key() -> None:
+    from ngris.services._base import unwrap_list
+
+    with pytest.raises(KeyError):
+        unwrap_list({"unexpected": []}, "items")
+    assert unwrap_list({"items": None}, "items") == []
+
+
+@respx.mock
+def test_paginated_list_methods_walk_multiple_pages_sync() -> None:
+    def _paged(key: str, prefix: str, *, nested_pagination: bool = False):
+        def _handler(request: httpx.Request) -> httpx.Response:
+            page = int(request.url.params.get("page", "1"))
+            assert request.url.params.get("page_size") == "200"
+            if page == 1:
+                batch = [{"uuid": f"{prefix}-1"}, {"uuid": f"{prefix}-2"}]
+            elif page == 2:
+                batch = [{"uuid": f"{prefix}-3"}]
+            else:
+                batch = []
+            if nested_pagination:
+                return httpx.Response(
+                    200,
+                    json={key: batch, "pagination": {"page": page, "limit": 2, "total": 3, "totalPages": 2}},
+                )
+            return httpx.Response(200, json={key: batch, "total": 3, "page": page, "page_size": 2})
+
+        return _handler
+
+    t_route = respx.get(f"{BASE}/tunnels").mock(side_effect=_paged("items", "tun"))
+    c_route = respx.get(f"{BASE}/certificates/self").mock(side_effect=_paged("items", "cert"))
+    rl_route = respx.get(f"{BASE}/firewall/rate-limits").mock(
+        side_effect=_paged("rules", "rl", nested_pagination=True)
+    )
+    dns_route = respx.get(f"{BASE}/domains/self/{EP_UUID}/dns-records").mock(
+        side_effect=_paged("records", "rec")
+    )
+    req_route = respx.get(f"{BASE}/dedicated-ips/requests").mock(side_effect=_paged("items", "req"))
+
+    with _sync() as c:
+        assert [x["uuid"] for x in c.tunnels.list()] == ["tun-1", "tun-2", "tun-3"]
+        assert [x["uuid"] for x in c.certificates.list()] == ["cert-1", "cert-2", "cert-3"]
+        assert [x["uuid"] for x in c.firewall.list_rate_limits()] == ["rl-1", "rl-2", "rl-3"]
+        assert [x["uuid"] for x in c.domains.list_dns_records(EP_UUID)] == ["rec-1", "rec-2", "rec-3"]
+        assert [x["uuid"] for x in c.dedicated_ips.list_requests()] == ["req-1", "req-2", "req-3"]
+
+    assert t_route.call_count == 2
+    assert c_route.call_count == 2
+    assert rl_route.call_count == 2
+    assert dns_route.call_count == 2
+    assert req_route.call_count == 2
+
+
+@respx.mock
+async def test_paginated_list_methods_walk_multiple_pages_async() -> None:
+    def _paged(key: str, prefix: str, *, nested_pagination: bool = False):
+        def _handler(request: httpx.Request) -> httpx.Response:
+            page = int(request.url.params.get("page", "1"))
+            assert request.url.params.get("page_size") == "200"
+            if page == 1:
+                batch = [{"uuid": f"{prefix}-1"}, {"uuid": f"{prefix}-2"}]
+            elif page == 2:
+                batch = [{"uuid": f"{prefix}-3"}]
+            else:
+                batch = []
+            if nested_pagination:
+                return httpx.Response(
+                    200,
+                    json={key: batch, "pagination": {"page": page, "limit": 2, "total": 3, "totalPages": 2}},
+                )
+            return httpx.Response(200, json={key: batch, "total": 3, "page": page, "page_size": 2})
+
+        return _handler
+
+    t_route = respx.get(f"{BASE}/tunnels").mock(side_effect=_paged("items", "tun"))
+    c_route = respx.get(f"{BASE}/certificates/self").mock(side_effect=_paged("items", "cert"))
+    rl_route = respx.get(f"{BASE}/firewall/rate-limits").mock(
+        side_effect=_paged("rules", "rl", nested_pagination=True)
+    )
+    dns_route = respx.get(f"{BASE}/domains/self/{EP_UUID}/dns-records").mock(
+        side_effect=_paged("records", "rec")
+    )
+    req_route = respx.get(f"{BASE}/dedicated-ips/requests").mock(side_effect=_paged("items", "req"))
+
+    async with _async() as c:
+        assert [x["uuid"] for x in await c.tunnels.list()] == ["tun-1", "tun-2", "tun-3"]
+        assert [x["uuid"] for x in await c.certificates.list()] == ["cert-1", "cert-2", "cert-3"]
+        assert [x["uuid"] for x in await c.firewall.list_rate_limits()] == ["rl-1", "rl-2", "rl-3"]
+        assert [x["uuid"] for x in await c.domains.list_dns_records(EP_UUID)] == ["rec-1", "rec-2", "rec-3"]
+        assert [x["uuid"] for x in await c.dedicated_ips.list_requests()] == ["req-1", "req-2", "req-3"]
+
+    assert t_route.call_count == 2
+    assert c_route.call_count == 2
+    assert rl_route.call_count == 2
+    assert dns_route.call_count == 2
+    assert req_route.call_count == 2
 
 
 def test_1c_1_sso_config_model_supports_saml_and_dns_fields() -> None:
