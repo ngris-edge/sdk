@@ -26,7 +26,9 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 Nothing yet.
 
-## [0.4.0] — 2026-12-30
+## [0.4.1] — 2026-12-30
+
+0.4.1 replaces 0.4.0, which was never published.
 
 ### Changed
 
@@ -72,8 +74,12 @@ Nothing yet.
 - `users.get_usage()` (`UsageTotals`) now validates live nested `/account/usage`
   responses (`account_uuid`, `plan`, `limits`, `current`, `totals`, `period`,
   `exceeded`, `percent_used`, `last_7_days`, `counts`).
-- `billing.list_invoices()` unwraps `{"invoices": [...]}` dicts returned for
-  billing accounts instead of iterating dict keys.
+- `billing.list_invoices()` (sync and async) walks all pages (`page_size=100`,
+  matching the API cap) and unwraps `{"invoices": [...]}` (or bare `[]` when an
+  account has no billing customer yet) instead of returning only page 1.
+- `support.list_tickets()` (sync and async) walks every page until an empty
+  page is returned (stopping if a page repeats an already-seen ticket) instead
+  of returning only page 1.
 - `billing.portal()` (`PortalSession`) accepts live `{"portal_url": ...}` and
   exposes both `.url` and `.portal_url`.
 - `billing.checkout()` (`CheckoutSession`) exposes direct saved-card subscription

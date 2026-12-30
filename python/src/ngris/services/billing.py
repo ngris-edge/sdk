@@ -15,9 +15,14 @@ from ngris.services._base import (
     BaseService,
     _is_legacy_int,
     _warn_legacy,
+    acollect_pages,
+    collect_pages,
     renamed_kwarg,
-    unwrap_list,
 )
+
+# ListInvoices clamps page_size to at most 100 because the API gives at most
+# 100 invoices a page.
+_INVOICE_PAGE_SIZE = 100
 
 
 def _checkout_body(
@@ -86,8 +91,14 @@ class BillingService(BaseService):
         return [PaymentMethod.model_validate(item) for item in data]
 
     def list_invoices(self) -> list[Invoice]:
-        resp = self._client._get("/billing/invoices")
-        return [Invoice.model_validate(item) for item in unwrap_list(resp.json(), "invoices")]
+        items = collect_pages(
+            lambda page, page_size: self._client._get(
+                "/billing/invoices", params={"page": page, "page_size": page_size}
+            ).json(),
+            "invoices",
+            page_size=_INVOICE_PAGE_SIZE,
+        )
+        return [Invoice.model_validate(item) for item in items]
 
     def get_balance(self) -> Balance:
         return self._client._get_json("/billing/balance", Balance)
@@ -137,8 +148,14 @@ class AsyncBillingService(AsyncBaseService):
         return [PaymentMethod.model_validate(item) for item in data]
 
     async def list_invoices(self) -> list[Invoice]:
-        resp = await self._client._get("/billing/invoices")
-        return [Invoice.model_validate(item) for item in unwrap_list(resp.json(), "invoices")]
+        async def _fetch(page: int, page_size: int) -> Any:
+            resp = await self._client._get(
+                "/billing/invoices", params={"page": page, "page_size": page_size}
+            )
+            return resp.json()
+
+        items = await acollect_pages(_fetch, "invoices", page_size=_INVOICE_PAGE_SIZE)
+        return [Invoice.model_validate(item) for item in items]
 
     async def get_balance(self) -> Balance:
         return await self._client._get_json("/billing/balance", Balance)

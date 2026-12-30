@@ -7,11 +7,21 @@ under ``/api/support/``, with the same API key.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from ngris.services._base import AsyncBaseService, BaseService
+from ngris.services._base import AsyncBaseService, BaseService, DEFAULT_COLLECT_PAGE_SIZE
 
 _TICKETS = "/api/support/tickets"
+
+
+def _ticket_key(item: Any) -> str:
+    if isinstance(item, dict):
+        if item.get("uuid") is not None:
+            return f"uuid:{item['uuid']}"
+        if item.get("id") is not None:
+            return f"id:{item['id']}"
+    return json.dumps(item, sort_keys=True, default=str)
 
 
 def _rate_body(rating: int, comment: str | None) -> dict[str, Any]:
@@ -28,9 +38,25 @@ class SupportService(BaseService):
         return self._client._config.support_base_url
 
     def list_tickets(self) -> list[dict[str, Any]]:
-        resp = self._client._get(_TICKETS, base_url=self._desk())
-        tickets: list[dict[str, Any]] = resp.json()
-        return tickets
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        page = 1
+        while True:
+            resp = self._client._get(
+                _TICKETS,
+                params={"page": page, "page_size": DEFAULT_COLLECT_PAGE_SIZE},
+                base_url=self._desk(),
+            )
+            batch: list[dict[str, Any]] = list(resp.json() or [])
+            if not batch:
+                break
+            if _ticket_key(batch[0]) in seen:
+                break
+            for item in batch:
+                seen.add(_ticket_key(item))
+            out.extend(batch)
+            page += 1
+        return out
 
     def create_ticket(self, data: dict[str, Any]) -> dict[str, Any]:
         """Open a ticket. ``data`` takes ``subject``, ``message``, ``category``
@@ -58,9 +84,25 @@ class AsyncSupportService(AsyncBaseService):
         return self._client._config.support_base_url
 
     async def list_tickets(self) -> list[dict[str, Any]]:
-        resp = await self._client._get(_TICKETS, base_url=self._desk())
-        tickets: list[dict[str, Any]] = resp.json()
-        return tickets
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        page = 1
+        while True:
+            resp = await self._client._get(
+                _TICKETS,
+                params={"page": page, "page_size": DEFAULT_COLLECT_PAGE_SIZE},
+                base_url=self._desk(),
+            )
+            batch: list[dict[str, Any]] = list(resp.json() or [])
+            if not batch:
+                break
+            if _ticket_key(batch[0]) in seen:
+                break
+            for item in batch:
+                seen.add(_ticket_key(item))
+            out.extend(batch)
+            page += 1
+        return out
 
     async def create_ticket(self, data: dict[str, Any]) -> dict[str, Any]:
         return await self._client._post_raw(_TICKETS, data, base_url=self._desk())

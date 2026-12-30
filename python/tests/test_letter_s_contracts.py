@@ -1,4 +1,4 @@
-"""Route-contract tests covering all 28 Letter S Python SDK (v0.4.0) repairs."""
+"""Route-contract tests covering all 28 Letter S Python SDK (v0.4.1) repairs."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _async() -> AsyncNgris:
 
 
 def test_version_is_0_4_0() -> None:
-    assert __version__ == "0.4.0"
+    assert __version__ == "0.4.1"
 
 
 # ── 1A-1..1A-7: Broken/crashing HTTP calls (sync + async) ──────────────────
@@ -133,29 +133,127 @@ async def test_1a_3_users_get_usage_nested_async() -> None:
 
 @respx.mock
 def test_1a_4_billing_list_invoices_envelope_and_bare_list() -> None:
-    inv = {
-        "id": "in_123",
-        "number": "INV-001",
+    inv1 = {
+        "id": "in_101",
+        "number": "INV-101",
         "amount_due": 2000,
         "amount_paid": 2000,
         "currency": "usd",
         "status": "paid",
         "created": 1700000000,
     }
-    respx.get(f"{BASE}/billing/invoices").respond(
-        200, json={"invoices": [inv], "total": 1, "page": 1, "page_size": 25}
-    )
+    inv2 = {
+        "id": "in_102",
+        "number": "INV-102",
+        "amount_due": 3000,
+        "amount_paid": 3000,
+        "currency": "usd",
+        "status": "paid",
+        "created": 1700000100,
+    }
+    seen_params: list[tuple[str | None, str | None]] = []
+
+    def _reply(req: httpx.Request) -> httpx.Response:
+        p = req.url.params.get("page")
+        ps = req.url.params.get("page_size")
+        seen_params.append((p, ps))
+        if p == "1":
+            return httpx.Response(200, json={"invoices": [inv1], "total": 2, "page": 1, "page_size": 100})
+        return httpx.Response(200, json={"invoices": [inv2], "total": 2, "page": 2, "page_size": 100})
+
+    respx.get(f"{BASE}/billing/invoices").mock(side_effect=_reply)
     with _sync() as c:
         invoices = c.billing.list_invoices()
-    assert len(invoices) == 1
-    assert invoices[0].id == "in_123"
+    assert [i.id for i in invoices] == ["in_101", "in_102"]
+    assert seen_params == [("1", "100"), ("2", "100")]
+
+
+@respx.mock
+def test_1a_4_billing_list_invoices_bare_empty_list() -> None:
+    route = respx.get(f"{BASE}/billing/invoices").respond(200, json=[])
+    with _sync() as c:
+        assert c.billing.list_invoices() == []
+    assert len(route.calls) == 1
 
 
 @respx.mock
 async def test_1a_4_billing_list_invoices_async() -> None:
-    respx.get(f"{BASE}/billing/invoices").respond(200, json={"invoices": [], "total": 0, "page": 1, "page_size": 25})
+    inv1 = {"id": "in_201", "amount_due": 1000, "amount_paid": 1000, "currency": "usd", "status": "paid", "created": 1}
+    inv2 = {"id": "in_202", "amount_due": 1000, "amount_paid": 1000, "currency": "usd", "status": "paid", "created": 2}
+    seen_params: list[tuple[str | None, str | None]] = []
+
+    def _reply(req: httpx.Request) -> httpx.Response:
+        p = req.url.params.get("page")
+        ps = req.url.params.get("page_size")
+        seen_params.append((p, ps))
+        if p == "1":
+            return httpx.Response(200, json={"invoices": [inv1], "total": 2, "page": 1, "page_size": 100})
+        return httpx.Response(200, json={"invoices": [inv2], "total": 2, "page": 2, "page_size": 100})
+
+    respx.get(f"{BASE}/billing/invoices").mock(side_effect=_reply)
     async with _async() as c:
-        assert await c.billing.list_invoices() == []
+        invoices = await c.billing.list_invoices()
+    assert [i.id for i in invoices] == ["in_201", "in_202"]
+    assert seen_params == [("1", "100"), ("2", "100")]
+
+
+@respx.mock
+def test_support_list_tickets_walks_all_pages_when_server_caps_at_50() -> None:
+    pages = {
+        "1": [{"uuid": f"t-{i}"} for i in range(50)],
+        "2": [{"uuid": f"t-{i}"} for i in range(50, 100)],
+        "3": [{"uuid": f"t-{i}"} for i in range(100, 120)],
+        "4": [],
+    }
+    seen_params: list[tuple[str | None, str | None]] = []
+
+    def _reply(req: httpx.Request) -> httpx.Response:
+        p = req.url.params.get("page")
+        ps = req.url.params.get("page_size")
+        seen_params.append((p, ps))
+        return httpx.Response(200, json=pages.get(p or "1", []))
+
+    respx.get("https://support.ngris.com/api/support/tickets").mock(side_effect=_reply)
+    with _sync() as c:
+        tickets = c.support.list_tickets()
+    assert len(tickets) == 120
+    assert tickets[0]["uuid"] == "t-0" and tickets[-1]["uuid"] == "t-119"
+    assert seen_params == [("1", "200"), ("2", "200"), ("3", "200"), ("4", "200")]
+
+
+@respx.mock
+async def test_support_list_tickets_walks_all_pages_when_server_caps_at_50_async() -> None:
+    pages = {
+        "1": [{"uuid": f"t-{i}"} for i in range(50)],
+        "2": [{"uuid": f"t-{i}"} for i in range(50, 100)],
+        "3": [{"uuid": f"t-{i}"} for i in range(100, 115)],
+        "4": [],
+    }
+    seen_params: list[tuple[str | None, str | None]] = []
+
+    def _reply(req: httpx.Request) -> httpx.Response:
+        p = req.url.params.get("page")
+        ps = req.url.params.get("page_size")
+        seen_params.append((p, ps))
+        return httpx.Response(200, json=pages.get(p or "1", []))
+
+    respx.get("https://support.ngris.com/api/support/tickets").mock(side_effect=_reply)
+    async with _async() as c:
+        tickets = await c.support.list_tickets()
+    assert len(tickets) == 115
+    assert tickets[0]["uuid"] == "t-0" and tickets[-1]["uuid"] == "t-114"
+    assert seen_params == [("1", "200"), ("2", "200"), ("3", "200"), ("4", "200")]
+
+
+@respx.mock
+def test_support_list_tickets_stops_on_repeated_page() -> None:
+    route = respx.get("https://support.ngris.com/api/support/tickets").respond(
+        200, json=[{"uuid": "t-1"}, {"uuid": "t-2"}]
+    )
+    with _sync() as c:
+        tickets = c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-1", "t-2"]
+    assert len(route.calls) == 2
 
 
 @respx.mock
