@@ -26,9 +26,9 @@ Every breaking change in a release MUST be listed under a `Changed` or
 
 Nothing yet.
 
-## [0.4.1] — 2026-12-30
+## [0.4.2] — 2026-12-30
 
-0.4.1 replaces 0.4.0, which was never published.
+0.4.2 replaces 0.4.0 and 0.4.1, which were never published.
 
 ### Changed
 
@@ -77,9 +77,9 @@ Nothing yet.
 - `billing.list_invoices()` (sync and async) walks all pages (`page_size=100`,
   matching the API cap) and unwraps `{"invoices": [...]}` (or bare `[]` when an
   account has no billing customer yet) instead of returning only page 1.
-- `support.list_tickets()` (sync and async) walks every page until an empty
-  page is returned (stopping if a page repeats an already-seen ticket) instead
-  of returning only page 1.
+- `support.list_tickets()` (sync and async) walks every page, keeping each
+  page's unseen tickets without duplicates and stopping once a page brings no
+  unseen tickets, instead of returning only page 1.
 - `billing.portal()` (`PortalSession`) accepts live `{"portal_url": ...}` and
   exposes both `.url` and `.portal_url`.
 - `billing.checkout()` (`CheckoutSession`) exposes direct saved-card subscription

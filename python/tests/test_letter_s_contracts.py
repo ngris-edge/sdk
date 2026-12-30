@@ -1,4 +1,4 @@
-"""Route-contract tests covering all 28 Letter S Python SDK (v0.4.1) repairs."""
+"""Route-contract tests covering all 28 Letter S Python SDK (v0.4.2) repairs."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _async() -> AsyncNgris:
 
 
 def test_version_is_0_4_0() -> None:
-    assert __version__ == "0.4.1"
+    assert __version__ == "0.4.2"
 
 
 # ── 1A-1..1A-7: Broken/crashing HTTP calls (sync + async) ──────────────────
@@ -254,6 +254,98 @@ def test_support_list_tickets_stops_on_repeated_page() -> None:
         tickets = c.support.list_tickets()
     assert [t["uuid"] for t in tickets] == ["t-1", "t-2"]
     assert len(route.calls) == 2
+
+
+@respx.mock
+async def test_support_list_tickets_stops_on_repeated_page_async() -> None:
+    route = respx.get("https://support.ngris.com/api/support/tickets").respond(
+        200, json=[{"uuid": "t-1"}, {"uuid": "t-2"}]
+    )
+    async with _async() as c:
+        tickets = await c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-1", "t-2"]
+    assert len(route.calls) == 2
+
+
+@respx.mock
+def test_support_list_tickets_keeps_unseen_when_ticket_arrives_between_pages() -> None:
+    # A new ticket arrives between page 1 and page 2, shifting t-2 to slot 0 of page 2.
+    pages = {
+        "1": [{"uuid": "t-1"}, {"uuid": "t-2"}],
+        "2": [{"uuid": "t-2"}, {"uuid": "t-3"}],
+        "3": [],
+    }
+    route = respx.get("https://support.ngris.com/api/support/tickets").mock(
+        side_effect=lambda req: httpx.Response(200, json=pages.get(req.url.params.get("page") or "1", []))
+    )
+    with _sync() as c:
+        tickets = c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-1", "t-2", "t-3"]
+    assert len(route.calls) == 3
+
+
+@respx.mock
+async def test_support_list_tickets_keeps_unseen_when_ticket_arrives_between_pages_async() -> None:
+    pages = {
+        "1": [{"uuid": "t-1"}, {"uuid": "t-2"}],
+        "2": [{"uuid": "t-2"}, {"uuid": "t-3"}],
+        "3": [],
+    }
+    route = respx.get("https://support.ngris.com/api/support/tickets").mock(
+        side_effect=lambda req: httpx.Response(200, json=pages.get(req.url.params.get("page") or "1", []))
+    )
+    async with _async() as c:
+        tickets = await c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-1", "t-2", "t-3"]
+    assert len(route.calls) == 3
+
+
+@respx.mock
+def test_support_list_tickets_handles_same_second_tie_across_boundary() -> None:
+    same_ts = "2026-12-30T16:00:00Z"
+    pages = {
+        "1": [
+            {"uuid": "t-0", "updated_at": "2026-12-30T16:05:00Z"},
+            {"uuid": "t-a", "updated_at": same_ts},
+        ],
+        "2": [
+            {"uuid": "t-a", "updated_at": same_ts},
+            {"uuid": "t-b", "updated_at": same_ts},
+            {"uuid": "t-c", "updated_at": "2026-12-30T15:59:00Z"},
+        ],
+        "3": [],
+    }
+    route = respx.get("https://support.ngris.com/api/support/tickets").mock(
+        side_effect=lambda req: httpx.Response(200, json=pages.get(req.url.params.get("page") or "1", []))
+    )
+    with _sync() as c:
+        tickets = c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-0", "t-a", "t-b", "t-c"]
+    assert len(route.calls) == 3
+
+
+@respx.mock
+async def test_support_list_tickets_handles_same_second_tie_across_boundary_async() -> None:
+    same_ts = "2026-12-30T16:00:00Z"
+    pages = {
+        "1": [
+            {"uuid": "t-0", "updated_at": "2026-12-30T16:05:00Z"},
+            {"uuid": "t-a", "updated_at": same_ts},
+        ],
+        "2": [
+            {"uuid": "t-a", "updated_at": same_ts},
+            {"uuid": "t-b", "updated_at": same_ts},
+            {"uuid": "t-c", "updated_at": "2026-12-30T15:59:00Z"},
+        ],
+        "3": [],
+    }
+    route = respx.get("https://support.ngris.com/api/support/tickets").mock(
+        side_effect=lambda req: httpx.Response(200, json=pages.get(req.url.params.get("page") or "1", []))
+    )
+    async with _async() as c:
+        tickets = await c.support.list_tickets()
+    assert [t["uuid"] for t in tickets] == ["t-0", "t-a", "t-b", "t-c"]
+    assert len(route.calls) == 3
 
 
 @respx.mock
