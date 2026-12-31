@@ -66,7 +66,7 @@ class EndpointAuthSettings(NgrisModel):
 class HealthCheck(NgrisModel):
     """One health probe of an endpoint (``GET /endpoints/{uuid}/health``)."""
 
-    # "healthy" when the probe passed; any other value is a failed probe.
+    # "healthy" or "asleep" count toward uptime; any other value is a failed probe.
     status: str
     # HTTP status the probe got, when it got one.
     status_code: int | None = None
@@ -90,6 +90,12 @@ class HealthStatus(NgrisModel):
     # Deprecated: the API no longer sends this id
     # (https://ngris.com/docs/public-ids). Use ``endpoint_uuid``.
     endpoint_id: int | None = None
+    # "tunnel", "app", or "proxy".
+    target: str | None = None
+    # App endpoints only: "live", "paused", "stopped", "blocked", or "not_deployed".
+    app_state: str | None = None
+    # Verdict across recent probes: "up" or "down" (None before the first probe).
+    status: str | None = None
     # True while at least one agent serves the endpoint.
     has_active_agent: bool
     # Share of healthy probes, in percent (0-100), over each window. 0 when

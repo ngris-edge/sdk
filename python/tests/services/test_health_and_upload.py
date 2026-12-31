@@ -156,6 +156,38 @@ class TestGetHealth:
         assert health.has_active_agent is True
         assert len(health.recent_checks) == 2
 
+    @respx.mock
+    def test_target_app_state_and_status_27_17(self, client: Ngris) -> None:
+        respx.get(f"{BASE}/endpoints/{EP}/health").respond(
+            200,
+            json=_health(
+                target="app",
+                app_state="stopped",
+                status="up",
+                has_active_agent=False,
+                last_check={
+                    "id": 9002,
+                    "status": "asleep",
+                    "status_code": None,
+                    "latency_ms": None,
+                    "error_message": None,
+                    "checked_at": "2026-12-30T12:00:00Z",
+                },
+            ),
+        )
+        health = client.endpoints.get_health(EP)
+        assert health.target == "app"
+        assert health.app_state == "stopped"
+        assert health.status == "up"
+        assert health.last_check is not None
+        assert health.last_check.status == "asleep"
+
+        respx.get(f"{BASE}/endpoints/{EP}/health").respond(200, json=_health())
+        legacy = client.endpoints.get_health(EP)
+        assert legacy.target is None
+        assert legacy.app_state is None
+        assert legacy.status is None
+
 
 def _stored_template(**over: object) -> dict[str, object]:
     # The upload handler encodes the inserted row: its created_at/updated_at
